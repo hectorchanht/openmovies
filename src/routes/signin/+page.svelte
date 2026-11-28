@@ -1,30 +1,65 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { requestCode, verifyCode, apiConfigured } from '$lib/api';
+	import { fetchGoogleClientId, requestLink, signInWithGoogle, verifyCode, apiConfigured } from '$lib/api';
 	import { store } from '$lib/store.svelte';
 
 	let email = $state('');
 	let code = $state('');
 	let stage = $state<'email' | 'code' | 'local' | 'done'>('email');
 	let msg = $state('');
+	let googleId = $state<string | null>(null);
 
-	onMount(() => { if (store.signedIn) stage = 'done'; });
+	/* Google sign-in renders ONLY when a client ID is configured on the
+	 * Worker (GET /auth/config). Until Hector creates the OAuth client,
+	 * this stays dark — no dead button, no placeholder. */
+	interface GoogleIdApi {
+		initialize: (cfg: { client_id: string; callback: (r: { credential: string }) => void }) => void;
+		renderButton: (el: HTMLElement, opts: Record<string, unknown>) => void;
+	}
+	const googleApi = (): GoogleIdApi | undefined =>
+		(window as unknown as { google?: { accounts: { id: GoogleIdApi } } }).google?.accounts.id;
+
+	onMount(() => {
+		if (store.signedIn) stage = 'done';
+		void (async () => {
+			googleId = await fetchGoogleClientId();
+			if (!googleId) return;
+			const s = document.createElement('script');
+			s.src = 'https://accounts.google.com/gsi/client';
+			s.async = true;
+			s.onload = () => {
+				const api = googleApi();
+				const el = document.getElementById('google-btn');
+				if (!api || !el) return;
+				api.initialize({ client_id: googleId as string, callback: (r) => void onGoogle(r.credential) });
+				api.renderButton(el, { theme: 'outline', size: 'large' });
+			};
+			document.head.appendChild(s);
+		})();
+	});
+
+	async function onGoogle(idToken: string) {
+		msg = '';
+		const r = await signInWithGoogle(idToken);
+		if (r) { await store.signIn(r.email, r.token); stage = 'done'; }
+		else msg = 'Google sign-in did not check out. Try the email link instead.';
+	}
 
 	async function send() {
 		msg = '';
-		const r = await requestCode(email.trim());
-		if (r.ok) { stage = 'code'; msg = 'Code sent — check your inbox. It expires in 10 minutes.'; }
+		const r = await requestLink(email.trim());
+		if (r.ok) { stage = 'code'; msg = 'Check your inbox — one email carries both a sign-in link and a 6-digit code. Either one signs you in, and using either one uses up the other. Both expire in 15 minutes.'; }
 		else if (r.reason === 'mail-not-configured' || r.reason === 'not-configured') {
 			stage = 'local';
 			msg = 'Email sign-in is not switched on yet on this home. You can still create a free on-device profile below — watching never needs an account.';
-		} else if (r.reason === 'rate-limited') msg = 'One code per minute — wait a moment and try again.';
-		else msg = 'Something went wrong sending the code. Try again.';
+		} else if (r.reason === 'rate-limited') msg = 'Too many sign-in emails — the limit is 3 per 10 minutes. Wait a bit and try again.';
+		else msg = 'Something went wrong sending the sign-in email. Try again.';
 	}
 
 	async function verify() {
 		const r = await verifyCode(email.trim(), code.trim());
-		if (r) { await store.signIn(email.trim(), r.token); stage = 'done'; }
-		else msg = 'That code did not check out. Codes expire after 10 minutes and 5 tries.';
+		if (r) { await store.signIn(r.email, r.token); stage = 'done'; }
+		else msg = 'That code did not check out. Codes expire after 15 minutes and die after 5 wrong tries.';
 	}
 
 	function localProfile() {
@@ -48,15 +83,18 @@
 		<p>{msg}</p>
 		<input type="text" inputmode="numeric" placeholder="6-digit code" bind:value={code} aria-label="6-digit code" />
 		<button class="btn primary" onclick={verify} disabled={code.trim().length !== 6}>Verify &amp; sign in</button>
-		{#if msg && stage === 'code' && code}<p class="small" style="color:var(--bad)">{msg}</p>{/if}
+		<p class="small muted">Or just tap the sign-in link in the same email — it signs you in here in one tap.</p>
 	</div>
 {:else}
 	<div class="panel">
 		<label class="small muted">Email
 			<input type="email" placeholder="you@example.com" bind:value={email} />
 		</label>
-		<button class="btn primary" onclick={send} disabled={!email.includes('@')}>Email me a sign-in code</button>
+		<button class="btn primary" onclick={send} disabled={!email.includes('@')}>Email me a sign-in link &amp; code</button>
 		{#if msg}<p class="small muted">{msg}</p>{/if}
+		{#if googleId}
+			<div id="google-btn"></div>
+		{/if}
 		{#if stage === 'local'}
 			<hr />
 			<button class="btn" onclick={localProfile}>Continue with an on-device profile instead</button>

@@ -1,6 +1,6 @@
 import { browser } from '$app/environment';
 import { loadPersonal, markServerSwitched, markWatched, recordDownload, savePersonal, settleFinished, toggleLiked, toggleWatchlist, upsertResume } from './personal';
-import { fetchRemoteState, pushRemoteState } from './api';
+import { fetchRemoteState, logoutSession, pushRemoteState } from './api';
 import { emptyPersonal, type PersonalState, type ResumeEntry } from './types';
 
 const SESSION_KEY = 'openmovies:session:v1';
@@ -103,6 +103,10 @@ class AppStore {
 
 	signOut() {
 		if (!browser) return;
+		// Revoke the D1 session server-side (the 'local' on-device profile
+		// token has no server session to revoke).
+		const token = this.session?.token;
+		if (token && token !== 'local') void logoutSession(token);
 		this.session = null;
 		try { localStorage.removeItem(SESSION_KEY); } catch { /* ignore */ }
 		this.personal = loadPersonal(localStorage, 'guest');

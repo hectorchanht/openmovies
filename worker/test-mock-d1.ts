@@ -1,10 +1,31 @@
 import type { D1Like } from './index';
 
-/** In-memory D1 stub implementing just the statements the worker issues. Shared by the worker test suites. */
+export interface MockMagicToken {
+	token_hash: string;
+	email: string;
+	expires_at: number;
+	used: number;
+	scheme: string | null;
+	code_hash: string | null;
+	code_attempts: number;
+}
+
+/**
+ * In-memory D1 stub implementing just the statements the worker + the
+ * @dawn-studio/auth D1 store issue. Shared by the worker test suites.
+ * Table state is exposed as plain fields so tests can inspect rows and
+ * tamper with them (e.g. force a magic token past its expiry).
+ */
 export class MockD1 implements D1Like {
-	codes = new Map<string, { code_hash: string; expires_at: number; attempts: number; sent_at: number }>();
+	/** users keyed by email (the lib store's find/create seam). */
+	users = new Map<string, { id: string; email: string }>();
+	/** magic_tokens in insertion order — the last live row for an email is its latest intent. */
+	magicTokens: MockMagicToken[] = [];
+	/** sessions keyed by token_hash. */
+	sessions = new Map<string, { user_id: string; expires_at: number }>();
+	/** rate_limits keyed by bucket key. */
+	rates = new Map<string, { count: number; window_start: number }>();
 	states = new Map<string, string>();
-	users = new Set<string>();
 	events: { day: string; action: string; title_id: number | null; count: number }[] = [];
 
 	prepare(sql: string) {
@@ -13,12 +34,38 @@ export class MockD1 implements D1Like {
 			bind(...v: unknown[]) {
 				return {
 					async run() {
-						if (sql.startsWith('INSERT INTO codes')) {
-							db.codes.set(v[0] as string, { code_hash: v[1] as string, expires_at: v[2] as number, attempts: 0, sent_at: v[3] as number });
-						} else if (sql.startsWith('UPDATE codes')) {
-							const r = db.codes.get(v[0] as string); if (r) r.attempts++;
-						} else if (sql.startsWith('DELETE FROM codes')) db.codes.delete(v[0] as string);
-						else if (sql.startsWith('INSERT INTO users')) db.users.add(v[0] as string);
+						// --- @dawn-studio/auth store statements ---
+						if (sql.startsWith('INSERT INTO users (id, email)')) {
+							db.users.set(v[1] as string, { id: v[0] as string, email: v[1] as string });
+						} else if (sql.startsWith('INSERT INTO magic_tokens')) {
+							db.magicTokens.push({
+								token_hash: v[0] as string,
+								email: v[1] as string,
+								expires_at: v[2] as number,
+								used: 0,
+								scheme: (v[3] as string | null) ?? null,
+								code_hash: (v[4] as string | null) ?? null,
+								code_attempts: 0
+							});
+						} else if (sql.startsWith('UPDATE magic_tokens SET used = 1')) {
+							const r = db.magicTokens.find((t) => t.token_hash === v[0]);
+							if (r) r.used = 1;
+						} else if (sql.startsWith('UPDATE magic_tokens SET code_attempts')) {
+							const r = db.magicTokens.find((t) => t.token_hash === v[0]);
+							if (r) r.code_attempts++;
+						} else if (sql.startsWith('DELETE FROM magic_tokens')) {
+							db.magicTokens = db.magicTokens.filter((t) => t.token_hash !== v[0]);
+						} else if (sql.startsWith('INSERT INTO sessions')) {
+							db.sessions.set(v[0] as string, { user_id: v[1] as string, expires_at: v[2] as number });
+						} else if (sql.startsWith('DELETE FROM sessions')) {
+							db.sessions.delete(v[0] as string);
+						} else if (sql.startsWith('INSERT OR REPLACE INTO rate_limits')) {
+							db.rates.set(v[0] as string, { count: 1, window_start: v[1] as number });
+						} else if (sql.startsWith('UPDATE rate_limits SET count = count + 1')) {
+							const r = db.rates.get(v[0] as string);
+							if (r) r.count++;
+						}
+						// --- the worker's own statements ---
 						else if (sql.startsWith('INSERT INTO states')) db.states.set(v[0] as string, v[1] as string);
 						else if (sql.startsWith('INSERT INTO events')) {
 							const key = db.events.find((e) => e.day === v[0] && e.action === v[1] && e.title_id === (v[2] as number | null));
@@ -27,13 +74,29 @@ export class MockD1 implements D1Like {
 						return {};
 					},
 					async first<T>() {
-						if (sql.startsWith('SELECT sent_at FROM codes')) {
-							const r = db.codes.get(v[0] as string);
-							return (r ? { sent_at: r.sent_at } : null) as T | null;
+						if (sql.startsWith('SELECT id, email FROM users')) {
+							const u = db.users.get(v[0] as string);
+							return (u ? { id: u.id, email: u.email } : null) as T | null;
 						}
-						if (sql.startsWith('SELECT code_hash')) {
-							const r = db.codes.get(v[0] as string);
-							return (r ? { code_hash: r.code_hash, expires_at: r.expires_at, attempts: r.attempts } : null) as T | null;
+						if (sql.includes('FROM magic_tokens') && sql.includes('WHERE token_hash')) {
+							const r = db.magicTokens.find((t) => t.token_hash === v[0]);
+							return (r ? { ...r } : null) as T | null;
+						}
+						if (sql.includes('FROM magic_tokens') && sql.includes('WHERE email')) {
+							const now = v[1] as number;
+							const live = db.magicTokens.filter((t) => t.email === v[0] && t.used === 0 && t.expires_at > now);
+							const r = live[live.length - 1];
+							return (r ? { ...r } : null) as T | null;
+						}
+						if (sql.includes('FROM sessions')) {
+							const s = db.sessions.get(v[0] as string);
+							if (!s || s.expires_at <= (v[1] as number)) return null as T | null;
+							const u = [...db.users.values()].find((x) => x.id === s.user_id);
+							return (u ? { id: u.id, email: u.email } : null) as T | null;
+						}
+						if (sql.startsWith('SELECT count, window_start FROM rate_limits')) {
+							const r = db.rates.get(v[0] as string);
+							return (r ? { ...r } : null) as T | null;
 						}
 						if (sql.startsWith('SELECT state FROM states')) {
 							const s = db.states.get(v[0] as string);

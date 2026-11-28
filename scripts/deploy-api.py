@@ -2,7 +2,9 @@
 """Deploy the openmovies-api Worker + D1 via the Cloudflare API (surrogate auth).
 
 Steps: find dawnstudio.app zone/account -> create D1 + apply schema ->
-transpile worker/index.ts -> upload worker module with bindings ->
+bundle worker/index.ts (esbuild — the worker imports @dawn-studio/auth
+since the 2026-11-28 retrofit, so a bare tsc transpile no longer works)
+-> upload worker module with bindings ->
 attach Workers Custom Domain openmovies-api.dawnstudio.app.
 AUTH_SECRET is generated once and kept in .deploy-secrets.json (0600, gitignored).
 RESEND_API_KEY is minted FRESH on every deploy — a domain-scoped sending key
@@ -103,11 +105,19 @@ else:
     os.chmod(SECRETS_FILE, 0o600)
     print("AUTH_SECRET generated + stored 0600")
 
-# --- transpile worker ---
+# --- bundle worker (esbuild: resolves node_modules, incl. @dawn-studio/auth;
+# output stays ONE self-contained module for the single-file upload below) ---
 outdir = "/tmp/openmovies-worker-build"
-subprocess.run(["npx", "tsc", "worker/index.ts", "--outDir", outdir, "--module", "esnext",
-                "--target", "es2022", "--moduleResolution", "bundler", "--skipLibCheck"],
-               cwd=ROOT, check=True, capture_output=True)
+os.makedirs(outdir, exist_ok=True)
+esbuild = os.path.join(ROOT, "node_modules", ".bin", "esbuild")
+bundle = subprocess.run([esbuild, "worker/index.ts", "--bundle", "--format=esm",
+                         "--platform=neutral", "--target=es2022",
+                         # NOTE: "--outfile=<path>" equals form — this esbuild
+                         # build rejects the space form as an invalid flag.
+                         "--outfile=" + os.path.join(outdir, "index.js")],
+                        cwd=ROOT, capture_output=True, text=True)
+if bundle.returncode != 0:
+    raise RuntimeError(f"esbuild bundle failed:\n{bundle.stdout}\n{bundle.stderr}")
 worker_js = open(os.path.join(outdir, "index.js"), "rb").read()
 print("worker bundle bytes:", len(worker_js))
 

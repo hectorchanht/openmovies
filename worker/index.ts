@@ -1,8 +1,16 @@
 /**
  * openmovies-api — the only server OpenMovies has.
  * Routes:
- *   POST /auth/request-code  {email}        -> emails a 6-digit code (Resend)
- *   POST /auth/verify        {email, code}  -> {token} (HMAC session, 30d)
+ *   POST /auth/request-link  {email}        -> emails a magic link + 6-digit code (@dawn-studio/auth)
+ *   POST /auth/verify-token  {token}        -> {user, token} (magic-link redeem, POST-only)
+ *   POST /auth/verify-code   {email, code}  -> {user, token}
+ *   POST /auth/google        {idToken}      -> {user, token} (typed not-configured until a client ID exists)
+ *   GET  /auth/session       Bearer token   -> {user | null}
+ *   POST /auth/logout        Bearer token   -> revokes the D1 session
+ *   GET  /auth/config                       -> {googleClientId | null} (public, for the sign-in UI)
+ *   (the same six auth routes are also mounted under /api/auth/* —
+ *    magic-link / verify / verify-code / google / session / logout —
+ *    the path shape DawnAuthClient speaks.)
  *   GET  /me/state           Bearer token   -> {state}  (watched/liked/resume/watchlist)
  *   PUT  /me/state           Bearer token   -> stores the personal state JSON
  *   POST /analytics/event    {action, titleId?} -> anonymous aggregate counter
@@ -11,17 +19,53 @@
  *   GET  /tmdb/:type/:id     -> TMDB metadata proxy (cached 24h, failures 2m negative; needs TMDB_API_KEY)
  *   GET  /health
  *
+ * Auth is the Dawn standard (@dawn-studio/auth) since 2026-11-28 — never
+ * hand-rolled. The pre-retrofit hand-rolled code flow (POST
+ * /auth/request-code + /auth/verify, `codes` table) is gone; the `codes`
+ * table itself is left dormant in D1 (no-delete precedent).
+ *
  * Privacy contract (mirrors /privacy on the site): personal state belongs to
  * the account and follows the person across domains; analytics are anonymous
  * aggregates for product analysis only and are never sold.
  */
+import {
+	defineAuth,
+	createD1Store,
+	requestMagicLink,
+	verifyMagicToken,
+	verifyCode as verifyCodeWithLib,
+	signInWithGoogle,
+	getSessionUser,
+	destroySession,
+	requestIp,
+	type ResolvedAuthConfig
+} from '@dawn-studio/auth';
+
 export interface Env {
 	DB: D1Like;
+	/** Legacy only: verifies pre-retrofit HMAC tokens during the grace window below. */
 	AUTH_SECRET: string;
 	RESEND_API_KEY?: string;
 	MAIL_FROM?: string;
 	/** Optional: enables the /tmdb/* metadata proxy (long-TTL edge cached). */
 	TMDB_API_KEY?: string;
+	/** Optional: Google OAuth Web client ID (public). Absent -> /auth/google is not-configured and the web button stays hidden. */
+	GOOGLE_CLIENT_ID?: string;
+}
+
+export const WEB_ORIGIN = 'https://openmovies.dawnstudio.app';
+
+/** The one @dawn-studio/auth config for OpenMovies (brief §3.3.8). */
+export function authConfig(env: Env): ResolvedAuthConfig {
+	return defineAuth({
+		appName: 'OpenMovies',
+		domain: 'openmovies.dawnstudio.app',
+		from: env.MAIL_FROM ?? 'OpenMovies <login@dawnstudio.app>',
+		resendApiKey: env.RESEND_API_KEY,
+		googleClientId: env.GOOGLE_CLIENT_ID,
+		magicPagePath: '/signin/magic',
+		brandColor: '#e8590c'
+	});
 }
 
 export interface D1Like {
@@ -33,9 +77,19 @@ export interface D1Like {
 	};
 }
 
-const CODE_TTL_MS = 10 * 60 * 1000;
-const RESEND_COOLDOWN_MS = 60 * 1000;
 const TOKEN_TTL_MS = 30 * 24 * 3600 * 1000;
+
+/**
+ * LEGACY GRACE (retrofit 2026-11-28, brief §3.3.4b): pre-retrofit sessions
+ * were stateless HMAC tokens (makeToken/readToken below) — never stored, so
+ * they cannot be converted or revoked. /me/state dual-reads them OR a lib
+ * D1 session until this deadline (30 days after the retrofit deploy, one
+ * full legacy-token TTL), so nobody is signed out mid-flight. After
+ * 2026-12-28 the legacy branch, makeToken/readToken and the AUTH_SECRET
+ * binding are DELETED (GOLD stale-code rule: legacy-compat lives only
+ * while tokens are live in the wild, with a removal date — this is it).
+ */
+export const LEGACY_GRACE_UNTIL_MS = Date.UTC(2026, 11, 28); // 2026-12-28T00:00:00Z
 
 const enc = new TextEncoder();
 async function hmac(secret: string, msg: string): Promise<string> {
@@ -43,11 +97,10 @@ async function hmac(secret: string, msg: string): Promise<string> {
 	const sig = await crypto.subtle.sign('HMAC', key, enc.encode(msg));
 	return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
-const sha256 = async (msg: string): Promise<string> => {
-	const d = await crypto.subtle.digest('SHA-256', enc.encode(msg));
-	return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
-};
-
+/* LEGACY (pre-retrofit) stateless HMAC tokens. makeToken is kept only so
+ * tests can mint the tokens the grace path must accept; production code
+ * no longer issues them. Both functions are deleted with the grace path
+ * after 2026-12-28 (see LEGACY_GRACE_UNTIL_MS). */
 export const makeToken = async (secret: string, email: string, now: number): Promise<string> => {
 	const exp = now + TOKEN_TTL_MS;
 	const body = `${email}.${exp}`;
@@ -340,7 +393,103 @@ export interface WorkerDeps {
 	fetchFn?: typeof fetch;
 }
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/**
+ * Resolve the signed-in email for /me/state: a lib D1 session first
+ * (cookie or Bearer — getSessionUser owns that seam), then, inside the
+ * grace window only, a legacy HMAC token. See LEGACY_GRACE_UNTIL_MS.
+ */
+async function sessionEmail(req: Request, env: Env, now: number): Promise<string | null> {
+	const cfg = authConfig(env);
+	const store = createD1Store(env.DB);
+	const user = await getSessionUser(store, cfg, req).catch(() => null);
+	if (user) return user.email;
+	if (now < LEGACY_GRACE_UNTIL_MS) {
+		const auth = req.headers.get('Authorization') ?? '';
+		if (auth.startsWith('Bearer ')) return readToken(env.AUTH_SECRET, auth.slice(7), now);
+	}
+	return null;
+}
+
+/**
+ * The @dawn-studio/auth routes. Returns null when the path is not an auth
+ * route (the caller continues to the other handlers). Typed lib results
+ * map to statuses here — the route owns the HTTP shape, the lib owns the
+ * semantics. Error bodies carry the lib's result string in `err`, the
+ * field DawnAuthClient reads.
+ */
+async function handleAuth(req: Request, env: Env, path: string): Promise<Response | null> {
+	const cfg = authConfig(env);
+	const store = createD1Store(env.DB);
+	const ip = requestIp(req);
+
+	if (req.method === 'GET' && (path === '/auth/config' || path === '/api/auth/config')) {
+		// Public by design (an OAuth client ID is not a secret): the sign-in
+		// page renders the Google button only when one is configured.
+		return json({ googleClientId: env.GOOGLE_CLIENT_ID ?? null });
+	}
+
+	if (req.method === 'POST' && (path === '/auth/request-link' || path === '/api/auth/magic-link')) {
+		const { email, scheme } = (await req.json().catch(() => ({}))) as { email?: string; scheme?: string };
+		if (!email) return json({ err: 'invalid-email' }, 400);
+		// The magic link must point at the WEB origin (its /signin/magic
+		// landing lives there), never at this API origin.
+		const origin = req.headers.get('Origin') ?? WEB_ORIGIN;
+		const result = await requestMagicLink(store, cfg, { email, scheme, origin, ip });
+		switch (result) {
+			case 'ok': return json({ ok: true });
+			case 'invalid-email': return json({ err: result }, 400);
+			case 'invalid-scheme': return json({ err: result }, 400);
+			case 'rate-limited': return json({ err: result }, 429);
+			case 'not-configured': return json({ err: result }, 501);
+			case 'send-failed': return json({ err: result }, 502);
+		}
+	}
+
+	if (req.method === 'POST' && (path === '/auth/verify-token' || path === '/api/auth/verify')) {
+		const { token } = (await req.json().catch(() => ({}))) as { token?: string };
+		if (!token) return json({ err: 'invalid-token' }, 400);
+		const r = await verifyMagicToken(store, cfg, token);
+		if (!r.ok) return json({ err: 'invalid-token' }, 401);
+		return json({ user: r.user, token: r.sessionToken, scheme: r.scheme });
+	}
+
+	if (req.method === 'POST' && (path === '/auth/verify-code' || path === '/api/auth/verify-code')) {
+		const { email, code } = (await req.json().catch(() => ({}))) as { email?: string; code?: string };
+		if (!email || !code) return json({ err: 'invalid' }, 400);
+		const r = await verifyCodeWithLib(store, cfg, { email, code, ip });
+		if (r.ok) return json({ user: r.user, token: r.sessionToken, scheme: r.scheme });
+		switch (r.result) {
+			case 'invalid': return json({ err: r.result }, 400);
+			case 'invalid-code': return json({ err: r.result }, 401);
+			case 'too-many-attempts': return json({ err: r.result }, 401);
+			case 'rate-limited': return json({ err: r.result }, 429);
+		}
+	}
+
+	if (req.method === 'POST' && (path === '/auth/google' || path === '/api/auth/google')) {
+		const { idToken } = (await req.json().catch(() => ({}))) as { idToken?: string };
+		if (!idToken) return json({ err: 'invalid-token' }, 400);
+		const r = await signInWithGoogle(store, cfg, { idToken, ip });
+		if (r.ok) return json({ user: r.user, token: r.sessionToken, scheme: r.scheme });
+		switch (r.reason) {
+			case 'not-configured': return json({ err: r.reason }, 501);
+			case 'rate-limited': return json({ err: r.reason }, 429);
+			case 'invalid-token': return json({ err: r.reason }, 401);
+		}
+	}
+
+	if (req.method === 'GET' && (path === '/auth/session' || path === '/api/auth/session')) {
+		const user = await getSessionUser(store, cfg, req).catch(() => null);
+		return json({ user });
+	}
+
+	if (req.method === 'POST' && (path === '/auth/logout' || path === '/api/auth/logout')) {
+		const { clearCookie } = await destroySession(store, cfg, req);
+		return jsonH({ ok: true }, 200, { 'Set-Cookie': clearCookie });
+	}
+
+	return null;
+}
 
 export async function handleRequest(req: Request, env: Env, now = Date.now(), deps: WorkerDeps = {}): Promise<Response> {
 	const url = new URL(req.url);
@@ -412,49 +561,16 @@ export async function handleRequest(req: Request, env: Env, now = Date.now(), de
 		}
 	}
 
-	if (req.method === 'POST' && path === '/auth/request-code') {
-		const { email } = (await req.json().catch(() => ({}))) as { email?: string };
-		if (!email || !EMAIL_RE.test(email)) return json({ error: 'invalid email' }, 400);
-		const prev = await env.DB.prepare('SELECT sent_at FROM codes WHERE email = ?').bind(email).first<{ sent_at: number }>();
-		if (prev && now - prev.sent_at < RESEND_COOLDOWN_MS) return json({ error: 'rate limited' }, 429);
-		if (!env.RESEND_API_KEY) return json({ error: 'mail not configured' }, 501);
-		const code = String(Math.floor(100000 + Math.random() * 900000));
-		await env.DB.prepare(
-			'INSERT INTO codes (email, code_hash, expires_at, attempts, sent_at) VALUES (?, ?, ?, 0, ?) ON CONFLICT(email) DO UPDATE SET code_hash = excluded.code_hash, expires_at = excluded.expires_at, attempts = 0, sent_at = excluded.sent_at'
-		).bind(email, await sha256(`${email}:${code}`), now + CODE_TTL_MS, now).run();
-		const res = await fetch('https://api.resend.com/emails', {
-			method: 'POST',
-			headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-			body: JSON.stringify({
-				from: env.MAIL_FROM ?? 'OpenMovies <login@dawnstudio.app>',
-				to: [email],
-				subject: `Your OpenMovies sign-in code: ${code}`,
-				text: `Your OpenMovies sign-in code is ${code}. It expires in 10 minutes.\n\nOpenMovies is free, with no ads. Your account exists only to keep your watched list, liked titles, resume points and watchlist in sync — your data is used for product analysis only and is never sold.\n\nIf you did not request this, ignore this email.`
-			})
-		});
-		if (!res.ok) return json({ error: 'mail send failed' }, 502);
-		return json({ ok: true });
-	}
-
-	if (req.method === 'POST' && path === '/auth/verify') {
-		const { email, code } = (await req.json().catch(() => ({}))) as { email?: string; code?: string };
-		if (!email || !code) return json({ error: 'email and code required' }, 400);
-		const row = await env.DB.prepare('SELECT code_hash, expires_at, attempts FROM codes WHERE email = ?')
-			.bind(email).first<{ code_hash: string; expires_at: number; attempts: number }>();
-		if (!row || row.expires_at < now) return json({ error: 'code expired' }, 401);
-		if (row.attempts >= 5) return json({ error: 'too many attempts' }, 429);
-		if (row.code_hash !== (await sha256(`${email}:${code}`))) {
-			await env.DB.prepare('UPDATE codes SET attempts = attempts + 1 WHERE email = ?').bind(email).run();
-			return json({ error: 'wrong code' }, 401);
-		}
-		await env.DB.prepare('DELETE FROM codes WHERE email = ?').bind(email).run();
-		await env.DB.prepare('INSERT INTO users (email, created_at) VALUES (?, ?) ON CONFLICT(email) DO NOTHING').bind(email, now).run();
-		return json({ token: await makeToken(env.AUTH_SECRET, email, now) });
-	}
+	/* --- Auth (@dawn-studio/auth): thin wrappers over the lib service. ---
+	 * Canonical paths per brief §3.3.6, plus the /api/auth/* aliases
+	 * DawnAuthClient speaks (magic-link / verify / verify-code / google /
+	 * session / logout). Both mounts run the SAME handler — one path, one
+	 * method (the alias exists only because the shared client is shared). */
+	const authRes = await handleAuth(req, env, path);
+	if (authRes) return authRes;
 
 	if (path === '/me/state' && (req.method === 'GET' || req.method === 'PUT')) {
-		const auth = req.headers.get('Authorization') ?? '';
-		const email = auth.startsWith('Bearer ') ? await readToken(env.AUTH_SECRET, auth.slice(7), now) : null;
+		const email = await sessionEmail(req, env, now);
 		if (!email) return json({ error: 'unauthorized' }, 401);
 		if (req.method === 'GET') {
 			const row = await env.DB.prepare('SELECT state FROM states WHERE email = ?').bind(email).first<{ state: string }>();
