@@ -370,14 +370,8 @@ export async function probeProviders(
 			if (!prov.host) return { id: prov.id, ok: true, status: 200, latencyMs: 0 };
 			const started = Date.now();
 			try {
-				const ctl = new AbortController();
-				const timer = setTimeout(() => ctl.abort(), timeoutMs);
-				try {
-					const res = await fetchFn(`https://${prov.host}/`, { method: 'GET', signal: ctl.signal });
-					return { id: prov.id, ok: res.status < 500, status: res.status, latencyMs: Date.now() - started };
-				} finally {
-					clearTimeout(timer);
-				}
+				const res = await fetchFn(`https://${prov.host}/`, { method: 'GET', signal: AbortSignal.timeout(timeoutMs) });
+				return { id: prov.id, ok: res.status < 500, status: res.status, latencyMs: Date.now() - started };
 			} catch {
 				return { id: prov.id, ok: false, status: null, latencyMs: Date.now() - started };
 			}

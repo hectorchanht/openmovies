@@ -84,7 +84,7 @@ export function mapTmdb(raw: Record<string, unknown>, type: MediaType, i = 0, ge
 export const posterUrl = (t: Title): string | null => (t.posterPath ? `${IMG}${t.posterPath}` : null);
 
 const demoOfType = (type: MediaType): Title[] => DEMO_TITLES.filter((t) => t.type === type);
-const demoTopRated = (type: MediaType): Title[] => [...demoOfType(type)].sort((a, b) => b.rating - a.rating);
+const demoTopRated = (type: MediaType): Title[] => demoOfType(type).toSorted((a, b) => b.rating - a.rating);
 
 export class TmdbCatalog {
 	// Genre id→name maps, fetched once per instance and reused by every
