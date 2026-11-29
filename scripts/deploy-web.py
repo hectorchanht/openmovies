@@ -79,7 +79,7 @@ def cf(method, path, data=None):
         raise RuntimeError(f"HTTP {e.code} {method} {path}: {e.read()[:500]!r}")
 
 subprocess.run([sys.executable, "/home/hatch/workspace/pages-deploy-dir.py", PROJECT, "build"],
-               cwd="/home/hatch/workspace/openmovies-app", check=True)
+               cwd=ROOT, check=True)
 
 zone = cf("GET", "/client/v4/zones?name=dawnstudio.app")["result"][0]
 zid = zone["id"]

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { fetchGoogleClientId, requestLink, signInWithGoogle, verifyCode, apiConfigured } from '$lib/api';
+	import { Button, Card, TextInput } from '@dawn-studio/astryx-svelte';
+	import { fetchGoogleClientId, requestLink, signInWithGoogle, verifyCode } from '$lib/api';
 	import { store } from '$lib/store.svelte';
 
 	let email = $state('');
@@ -67,44 +68,65 @@
 		void store.signIn(email.trim() || 'local-profile', 'local');
 		stage = 'done';
 	}
+
+	// TextInput exposes no inputmode prop in 0.2.0; the 6-digit code field
+	// keeps its numeric keyboard by setting the attribute on the rendered
+	// input (app-side enhancement, no lib change).
+	function numericMode(node: HTMLElement) {
+		node.querySelector('input')?.setAttribute('inputmode', 'numeric');
+	}
 </script>
 
 <h1>Sign in — free, forever</h1>
 <p class="muted">No password. No payment. Your account exists <strong>only</strong> for your personal stuff: watched, liked, Continue Watching resume and watchlist. Watching itself never needs an account.</p>
 
 {#if stage === 'done'}
-	<div class="panel verdict-official">
-		<strong>You're in{store.session?.email ? ` as ${store.session.email}` : ''}.</strong>
-		<p class="small muted">Your lists follow you — across devices, and across domains if OpenMovies ever has to move home.</p>
-		<a class="btn primary" href="/my">Go to My List</a>
+	<div class="panelwrap verdict-official">
+		<Card>
+			<div class="stack">
+				<strong>You're in{store.session?.email ? ` as ${store.session.email}` : ''}.</strong>
+				<p class="small muted">Your lists follow you — across devices, and across domains if OpenMovies ever has to move home.</p>
+				<span><Button href="/my" variant="primary">Go to My List</Button></span>
+			</div>
+		</Card>
 	</div>
 {:else if stage === 'code'}
-	<div class="panel">
-		<p>{msg}</p>
-		<input type="text" inputmode="numeric" placeholder="6-digit code" bind:value={code} aria-label="6-digit code" />
-		<button class="btn primary" onclick={verify} disabled={code.trim().length !== 6}>Verify &amp; sign in</button>
-		<p class="small muted">Or just tap the sign-in link in the same email — it signs you in here in one tap.</p>
+	<div class="panelwrap">
+		<Card>
+			<div class="stack">
+				<p>{msg}</p>
+				<div use:numericMode>
+					<TextInput label="6-digit code" isLabelHidden placeholder="6-digit code" bind:value={code} />
+				</div>
+				<span><Button variant="primary" onclick={verify} disabled={code.trim().length !== 6}>Verify &amp; sign in</Button></span>
+				<p class="small muted">Or just tap the sign-in link in the same email — it signs you in here in one tap.</p>
+			</div>
+		</Card>
 	</div>
 {:else}
-	<div class="panel">
-		<label class="small muted">Email
-			<input type="email" placeholder="you@example.com" bind:value={email} />
-		</label>
-		<button class="btn primary" onclick={send} disabled={!email.includes('@')}>Email me a sign-in link &amp; code</button>
-		{#if msg}<p class="small muted">{msg}</p>{/if}
-		{#if googleId}
-			<div id="google-btn"></div>
-		{/if}
-		{#if stage === 'local'}
-			<hr />
-			<button class="btn" onclick={localProfile}>Continue with an on-device profile instead</button>
-			<p class="small muted">On-device profiles keep your lists on this browser only, under the name above. {apiConfigured() ? '' : ''}</p>
-		{/if}
+	<div class="panelwrap">
+		<Card>
+			<div class="stack">
+				<TextInput label="Email" type="email" placeholder="you@example.com" bind:value={email} />
+				<span><Button variant="primary" onclick={send} disabled={!email.includes('@')}>Email me a sign-in link &amp; code</Button></span>
+				{#if msg}<p class="small muted">{msg}</p>{/if}
+				{#if googleId}
+					<div id="google-btn"></div>
+				{/if}
+				{#if stage === 'local'}
+					<hr />
+					<span><Button onclick={localProfile}>Continue with an on-device profile instead</Button></span>
+					<p class="small muted">On-device profiles keep your lists on this browser only, under the name above.</p>
+				{/if}
+			</div>
+		</Card>
 	</div>
 {/if}
 
 <style>
 	h1 { letter-spacing: -0.02em; }
-	.panel { display: grid; gap: 12px; max-width: 520px; }
+	.panelwrap { max-width: 520px; }
+	.stack { display: grid; gap: 12px; }
+	.verdict-official :global(.ax-card) { border-color: var(--good); }
 	hr { border: 0; border-top: 1px solid var(--line); width: 100%; }
 </style>

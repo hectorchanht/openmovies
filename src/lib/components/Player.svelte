@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { Selector } from '@dawn-studio/astryx-svelte';
 	import { BINGE_SERVERS, FAILOVER_TIMEOUT_MS, PROVIDERS, bingeServerQuality, nextFailoverProvider, parseBingeMessage, parseProgressMessage, providerById, providerMarker } from '$lib/providers';
 	import { TIER_LABEL, chipSpeedLabel, connectionTier, deviceProbesToHealth, fastestProviderId, formatMs, playTier, probeDeviceLatency, readMeasurements, recordMeasurement, type PlayMeasurements } from '$lib/speed';
 	import type { ProviderHealthInfo } from '$lib/api';
@@ -363,11 +364,9 @@
 		{/each}
 	</div>
 	<button class="chip" class:on={adMode} onclick={() => setAdMode(!adMode)} aria-pressed={adMode}>廣告模式 Ad Mode · {adMode ? 'ON' : 'OFF'}</button>
-	<label class="subs small muted">Subtitles
-		<select bind:value={track}>
-			{#each tracks as t}<option value={t.lang}>{t.label}</option>{/each}
-		</select>
-	</label>
+	<div class="subs">
+		<Selector label="Subtitles" options={tracks.map((t) => ({ value: t.lang, label: t.label }))} bind:value={track} />
+	</div>
 </div>
 {#if failoverNote}
 	<p class="small failover" role="status">{failoverNote}</p>
@@ -416,7 +415,7 @@
 	.seek { width: min(520px, 90%); accent-color: var(--accent); }
 	.controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-top: 12px; }
 	.servers { display: flex; flex-wrap: wrap; gap: 8px; }
-	.subs select { background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; margin-left: 6px; }
+	.subs { min-width: 180px; }
 	.speeds { margin-top: 10px; border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px; }
 	.speeds-head { margin: 4px 0 6px; }
 	.speedrow { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: space-between; margin: 4px 0; }

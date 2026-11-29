@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { Badge, Button, Card } from '@dawn-studio/astryx-svelte';
 	import PosterCard from '$lib/components/PosterCard.svelte';
 	import { TmdbCatalog } from '$lib/tmdb';
 	import { continueWatching } from '$lib/personal';
@@ -18,12 +19,12 @@
 
 <h1>My List</h1>
 {#if store.signedIn}
-	<p class="muted small">Signed in as {store.session?.email} — your lists sync across devices and follow you if OpenMovies ever moves home. <button class="chip" onclick={() => store.signOut()}>Sign out</button></p>
+	<p class="muted small">Signed in as {store.session?.email} — your lists sync across devices and follow you if OpenMovies ever moves home. <Button size="sm" variant="ghost" onclick={() => store.signOut()}>Sign out</Button></p>
 {:else}
-	<div class="panel">
+	<Card>
 		<strong>Guest mode — this device only.</strong>
 		<p class="small muted">Watching never needs an account. A free account exists only to keep your watched list, liked titles, resume points and watchlist in sync — <a href="/signin" style="text-decoration:underline">sign in free</a>. No payment, ever.</p>
-	</div>
+	</Card>
 {/if}
 
 {#if cw.length}
@@ -48,16 +49,16 @@
 <div class="row-head"><h2>Achievements</h2></div>
 <div class="ach">
 	{#each achievements as a}
-		<div class="panel ach-card" class:earned={a.earned}>
+		<Card class="ach-card {a.earned ? 'earned' : ''}">
 			<strong>{a.label}</strong>
-			<span class="small muted">{a.earned ? 'Earned' : 'Not yet'}</span>
-		</div>
+			<span><Badge variant={a.earned ? 'success' : 'neutral'}>{a.earned ? 'Earned' : 'Not yet'}</Badge></span>
+		</Card>
 	{/each}
 </div>
 
 <style>
 	h1 { letter-spacing: -0.02em; }
 	.ach { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-	.ach-card { display: grid; gap: 4px; opacity: 0.55; }
-	.ach-card.earned { opacity: 1; border-color: var(--accent); }
+	.ach :global(.ax-card.ach-card) { display: grid; gap: 6px; opacity: 0.55; }
+	.ach :global(.ax-card.ach-card.earned) { opacity: 1; border-color: var(--accent); }
 </style>

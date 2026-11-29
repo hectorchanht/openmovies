@@ -1,0 +1,45 @@
+/*
+ * OpenMovies brand mapping into the Astryx token family (fleet precedent:
+ * RealUFO / PennyVest — the app brand is mapped INTO the theme tokens
+ * inside the theme scope; @dawn-studio/astryx-theme stays the single
+ * token source and its files are never forked or edited).
+ *
+ * OpenMovies is dark-only (Theme mode="dark"), so these are the dark
+ * values, stated flat. This stylesheet is unlayered and loaded after
+ * themes/dawn.css, so these declarations win over the layered theme
+ * defaults for every [data-astryx-theme] subtree.
+ */
+[data-astryx-theme] {
+	--color-accent: #e8590c;
+	--color-accent-muted: #3a2317;
+	--color-on-accent: #ffffff;
+	--color-text-accent: #ff8a4c;
+	--color-icon-accent: #ff8a4c;
+
+	--color-background-body: #0b0e17;
+	--color-background-surface: #131827;
+	--color-background-card: #131827;
+	--color-background-popover: #1a2138;
+	--color-background-muted: #1a2138;
+	--color-background-gray: #1a2138;
+	--color-background-orange: #3a2317;
+
+	--color-border: #262f4d;
+	--color-border-emphasized: #3a4670;
+	--color-border-gray: #262f4d;
+
+	--color-text-primary: #f2f4fa;
+	--color-text-secondary: #9aa5c4;
+	--color-text-disabled: #5d688a;
+	--color-text-orange: #ff8a4c;
+
+	--color-icon-primary: #f2f4fa;
+	--color-icon-secondary: #9aa5c4;
+	--color-icon-disabled: #5d688a;
+
+	--color-success: #2fbf71;
+	--color-on-success: #0b0e17;
+	--color-error: #e5484d;
+	--color-on-error: #ffffff;
+	--color-border-error: #e5484d;
+}

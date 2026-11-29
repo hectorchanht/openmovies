@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { Badge, Button, TextInput } from '@dawn-studio/astryx-svelte';
 	import PosterCard from '$lib/components/PosterCard.svelte';
 	import { TmdbCatalog } from '$lib/tmdb';
 	import { continueWatching } from '$lib/personal';
@@ -63,24 +64,24 @@
 {#if featured}
 	<section class="hero" style={`background:${featured.art}`}>
 		<div class="hero-in">
-			<span class="pill">Featured · {featured.type === 'tv' ? 'TV Show' : 'Movie'}</span>
+			<Badge variant="orange">Featured · {featured.type === 'tv' ? 'TV Show' : 'Movie'}</Badge>
 			<h1>{featured.name}</h1>
 			<p>{featured.overview}</p>
 			<p class="muted small">{featured.year} · ★ {featured.rating.toFixed(1)} · {featured.genres.join(' · ')}</p>
 			<div class="hero-btns">
-				<a class="btn primary" href={`/watch/${featured.id}?type=${featured.type}`}>▶ Play</a>
-				<button class="btn" class:on={store.personal.watchlist.includes(featured.id)} onclick={() => store.toggleWatchlist(featured.id)}>
+				<Button href={`/watch/${featured.id}?type=${featured.type}`} variant="primary">▶ Play</Button>
+				<Button variant={store.personal.watchlist.includes(featured.id) ? 'primary' : 'secondary'} aria-pressed={store.personal.watchlist.includes(featured.id)} onclick={() => store.toggleWatchlist(featured.id)}>
 					{store.personal.watchlist.includes(featured.id) ? '✓ In My List' : '+ My List'}
-				</button>
-				<a class="btn" href={`/title/${featured.id}?type=${featured.type}`}>More info</a>
+				</Button>
+				<Button href={`/title/${featured.id}?type=${featured.type}`}>More info</Button>
 			</div>
 		</div>
 	</section>
 {/if}
 
 <form class="searchbar" onsubmit={(e) => { e.preventDefault(); void doSearch(); }}>
-	<input type="text" placeholder="Search movies & TV shows…" bind:value={query} aria-label="Search" />
-	<button class="btn primary" type="submit">Search</button>
+	<div class="grow"><TextInput label="Search" isLabelHidden placeholder="Search movies & TV shows…" bind:value={query} /></div>
+	<Button variant="primary" type="submit">Search</Button>
 </form>
 {#if source === 'demo'}<p class="small muted">Showing the demo catalogue — live TMDB data appears here once a TMDB API key is configured. Playback, resume and your lists already work.</p>{/if}
 
@@ -113,6 +114,6 @@
 	.hero h1 { font-size: clamp(28px, 6vw, 46px); margin: 10px 0 8px; letter-spacing: -0.02em; }
 	.hero p { line-height: 1.5; }
 	.hero-btns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
-	.searchbar { display: flex; gap: 10px; margin-top: 18px; }
-	.searchbar input { flex: 1; }
+	.searchbar { display: flex; gap: 10px; margin-top: 18px; align-items: flex-start; }
+	.searchbar .grow { flex: 1; min-width: 0; }
 </style>

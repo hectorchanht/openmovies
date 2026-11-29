@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
+	import { Button } from '@dawn-studio/astryx-svelte';
 	import Player from '$lib/components/Player.svelte';
 	import PosterCard from '$lib/components/PosterCard.svelte';
 	import { TmdbCatalog } from '$lib/tmdb';
@@ -99,17 +100,17 @@
 		</div>
 	{/if}
 	<div class="btns">
-		<button class="btn" class:on={store.personal.liked.includes(title.id)} onclick={() => title && store.toggleLiked(title.id)}>
+		<Button variant={store.personal.liked.includes(title.id) ? 'primary' : 'secondary'} aria-pressed={store.personal.liked.includes(title.id)} onclick={() => title && store.toggleLiked(title.id)}>
 			{store.personal.liked.includes(title.id) ? '♥ Liked' : '♡ Like'}
-		</button>
-		<button class="btn" class:on={store.personal.watchlist.includes(title.id)} onclick={() => title && store.toggleWatchlist(title.id)}>
+		</Button>
+		<Button variant={store.personal.watchlist.includes(title.id) ? 'primary' : 'secondary'} aria-pressed={store.personal.watchlist.includes(title.id)} onclick={() => title && store.toggleWatchlist(title.id)}>
 			{store.personal.watchlist.includes(title.id) ? '✓ In My List' : '+ My List'}
-		</button>
-		<button class="btn" onclick={() => title && store.markWatched(title.id)}>Mark watched</button>
+		</Button>
+		<Button onclick={() => title && store.markWatched(title.id)}>Mark watched</Button>
 		{#if title && dlOptions.length}
-			<button class="btn" onclick={() => { if (title) { store.recordDownload(title.id); trackEvent('download', title.id); window.open(dlOptions[0].url, '_blank', 'noopener'); } }}>⬇ Download this {title.type === 'tv' ? 'episode' : 'movie'} · free</button>
+			<Button onclick={() => { if (title) { store.recordDownload(title.id); trackEvent('download', title.id); window.open(dlOptions[0].url, '_blank', 'noopener'); } }}>⬇ Download this {title.type === 'tv' ? 'episode' : 'movie'} · free</Button>
 		{/if}
-		<a class="btn" href={`/title/${title.id}?type=${title.type}`}>Details</a>
+		<Button href={`/title/${title.id}?type=${title.type}`}>Details</Button>
 	</div>
 	{#if similar.length}
 		<div class="row-head"><h2>More Like This</h2></div>
@@ -118,7 +119,7 @@
 {:else if loadFailed}
 	<div class="loadfail">
 		<p>Couldn't load this title — check your connection and try again.<br />載入唔到呢套戲，請檢查連線再試。</p>
-		<button class="btn" onclick={retryLoad}>Retry · 重試</button>
+		<Button onclick={retryLoad}>Retry · 重試</Button>
 	</div>
 {:else}
 	<p class="muted">Loading player…</p>
