@@ -8,6 +8,7 @@
 	import { downloadOptions } from '$lib/providers';
 	import { trackEvent } from '$lib/api';
 	import { store, type PosterFlight } from '$lib/store.svelte';
+	import { watchPageActions } from '$lib/personal';
 	import type { Title } from '$lib/types';
 
 	const catalog = new TmdbCatalog(import.meta.env.PUBLIC_TMDB_API_KEY as string | undefined);
@@ -18,6 +19,8 @@
 	const dlOptions = $derived(
 		title ? downloadOptions({ id: title.id, type: title.type, season, episode }) : []
 	);
+	// Mark watched / Download show their own state, like Like and My List (law T7).
+	const actions = $derived(title ? watchPageActions(store.personal, title.id, title.type) : null);
 
 	// Cover-flight (Hector 2026-11-24): the tapped card's cover flies
 	// from its card rectangle to full screen over this page WHILE the
@@ -106,9 +109,9 @@
 		<Button variant={store.personal.watchlist.includes(title.id) ? 'primary' : 'secondary'} aria-pressed={store.personal.watchlist.includes(title.id)} onclick={() => title && store.toggleWatchlist(title.id)}>
 			{store.personal.watchlist.includes(title.id) ? '✓ In My List' : '+ My List'}
 		</Button>
-		<Button onclick={() => title && store.markWatched(title.id)}>Mark watched</Button>
+		<Button variant={actions?.watched ? 'primary' : 'secondary'} onclick={() => title && store.markWatched(title.id)}>{actions?.watchedLabel}</Button>
 		{#if title && dlOptions.length}
-			<Button onclick={() => { if (title) { store.recordDownload(title.id); trackEvent('download', title.id); window.open(dlOptions[0].url, '_blank', 'noopener'); } }}>⬇ Download this {title.type === 'tv' ? 'episode' : 'movie'} · free</Button>
+			<Button variant={actions?.downloaded ? 'primary' : 'secondary'} onclick={() => { if (title) { store.recordDownload(title.id); trackEvent('download', title.id); window.open(dlOptions[0].url, '_blank', 'noopener'); } }}>{actions?.downloadLabel}</Button>
 		{/if}
 		<Button href={`/title/${title.id}?type=${title.type}`}>Details</Button>
 	</div>
