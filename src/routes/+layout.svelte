@@ -6,8 +6,27 @@
 	import Nav from '$lib/components/Nav.svelte';
 	import { store } from '$lib/store.svelte';
 	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { shouldEnterTv, TV_OPTOUT_KEY } from '$lib/tv-nav';
 	let { children } = $props();
-	onMount(() => store.load());
+	onMount(() => {
+		store.load();
+		// dawn-tv-big-screen: a TV browser landing on / goes to the 10-foot /tv page.
+		// "Phone layout" on /tv (or ?tv=0) keeps this TV on the normal site (sticky);
+		// ?tv=1 forces /tv on any device (testing, or a TV whose UA we do not recognise).
+		const tvQuery = new URLSearchParams(location.search).get('tv');
+		let optedOut = false;
+		try {
+			if (tvQuery === '0') localStorage.setItem(TV_OPTOUT_KEY, '1');
+			if (tvQuery === '1') localStorage.removeItem(TV_OPTOUT_KEY);
+			optedOut = localStorage.getItem(TV_OPTOUT_KEY) === '1';
+		} catch {
+			/* storage blocked — the query param alone decides this visit */
+		}
+		if (shouldEnterTv({ ua: navigator.userAgent, pathname: location.pathname, optedOut, query: tvQuery })) {
+			void goto('/tv', { replaceState: true });
+		}
+	});
 </script>
 
 <Theme mode="dark">
