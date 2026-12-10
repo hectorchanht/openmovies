@@ -1,11 +1,11 @@
 # Client routes (src/routes) are served by the SPA shell; every other unknown path answers
 # HTTP 404 with static/404.html (shared Dawn 404 stub) instead of the home shell.
-/browse /index.html 200
-/gateway /index.html 200
-/my /index.html 200
-/privacy /index.html 200
-/signin /index.html 200
-/signin/magic /index.html 200
-/title/* /index.html 200
-/tv /index.html 200
-/watch/* /index.html 200
+/browse / 200
+/gateway / 200
+/my / 200
+/privacy / 200
+/signin / 200
+/signin/magic / 200
+/title/* / 200
+/tv / 200
+/watch/* / 200
