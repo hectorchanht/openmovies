@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
+	import { goto } from '$app/navigation';
+	import { isTakenDown } from '$lib/takedown';
 	import { Badge, Button } from '@dawn-studio/astryx-svelte';
 	import PosterCard from '$lib/components/PosterCard.svelte';
 	import { TmdbCatalog } from '$lib/tmdb';
@@ -17,6 +19,8 @@
 	onMount(async () => {
 		const id = Number(page.params.id);
 		const type = (page.url.searchParams.get('type') === 'tv' ? 'tv' : 'movie') as 'movie' | 'tv';
+		// Copyright takedown: client-side navigation skips the edge redirect, so refuse here too.
+		if (isTakenDown(id, type)) { void goto(`/unavailable?id=${id}`, { replaceState: true }); return; }
 		title = await catalog.detail(id, type);
 		if (!title) { missing = true; return; }
 		trackEvent('detail', title.id);

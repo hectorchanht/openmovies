@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
+	import { goto } from '$app/navigation';
+	import { isTakenDown } from '$lib/takedown';
 	import { Button } from '@dawn-studio/astryx-svelte';
 	import Player from '$lib/components/Player.svelte';
 	import PosterCard from '$lib/components/PosterCard.svelte';
@@ -69,6 +71,8 @@
 	onMount(async () => {
 		const id = Number(page.params.id);
 		const type = (page.url.searchParams.get('type') === 'tv' ? 'tv' : 'movie') as 'movie' | 'tv';
+		// Copyright takedown: client-side navigation skips the edge redirect, so refuse here too.
+		if (isTakenDown(id, type)) { void goto(`/unavailable?id=${id}`, { replaceState: true }); return; }
 		season = Number(page.url.searchParams.get('s') ?? 1) || 1;
 		episode = Number(page.url.searchParams.get('e') ?? 1) || 1;
 		const f = store.flight;

@@ -1,3 +1,4 @@
+import { withoutTakedowns } from './takedown';
 import { DEMO_TITLES } from './demo-data';
 import type { Title } from './types';
 
@@ -143,11 +144,13 @@ export class TmdbCatalog {
 			const data = (await this.get(path)) as { results?: Record<string, unknown>[] };
 			if (!Array.isArray(data.results)) return null;
 			if (fixedType) {
-				return data.results.map((r, i) => mapTmdb(r, fixedType, i, maps[fixedType]));
+				return withoutTakedowns(data.results.map((r, i) => mapTmdb(r, fixedType, i, maps[fixedType])));
 			}
-			return data.results
-				.filter((r) => r.media_type === 'movie' || r.media_type === 'tv')
-				.map((r, i) => mapTmdb(r, r.media_type as MediaType, i, maps[r.media_type as MediaType]));
+			return withoutTakedowns(
+				data.results
+					.filter((r) => r.media_type === 'movie' || r.media_type === 'tv')
+					.map((r, i) => mapTmdb(r, r.media_type as MediaType, i, maps[r.media_type as MediaType]))
+			);
 		} catch {
 			return null;
 		}

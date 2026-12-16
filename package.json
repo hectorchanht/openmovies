@@ -16,7 +16,7 @@
   "name": "openmovies",
   "private": true,
   "scripts": {
-    "build": "vite build",
+    "build": "vite build && node scripts/takedown-redirects.mjs build",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "deploy:api": "python3 scripts/deploy-api.py",
     "deploy:web": "python3 scripts/deploy-web.py",
