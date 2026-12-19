@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { Button, Card } from '@dawn-studio/astryx-svelte';
 	import { verifyMagicToken } from '$lib/api';
 	import { store } from '$lib/store.svelte';
 
@@ -26,24 +25,17 @@
 
 <h1>Sign in — free, forever</h1>
 {#if state === 'working'}
-	<div class="panelwrap">
-		<Card>
-			<p>Signing you in…</p>
-		</Card>
+	<div class="panel">
+		<p>Signing you in…</p>
 	</div>
 {:else}
-	<div class="panelwrap">
-		<Card>
-			<div class="stack">
-				<p><strong>That sign-in link did not check out.</strong></p>
-				<p class="small muted">Links expire after 15 minutes, can only be used once, and using the 6-digit code from the same email uses the link up too. Request a fresh one and try again.</p>
-				<span><Button href="/signin" variant="primary">Back to sign in</Button></span>
-			</div>
-		</Card>
+	<div class="panel">
+		<p><strong>That sign-in link did not check out.</strong></p>
+		<p class="small muted">Links expire after 15 minutes, can only be used once, and using the 6-digit code from the same email uses the link up too. Request a fresh one and try again.</p>
+		<a class="btn primary" href="/signin">Back to sign in</a>
 	</div>
 {/if}
 
 <style>
-	.panelwrap { max-width: 520px; }
-	.stack { display: grid; gap: 12px; }
+	.panel { display: grid; gap: 12px; max-width: 520px; }
 </style>

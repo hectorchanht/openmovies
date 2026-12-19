@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { Button } from '@dawn-studio/astryx-svelte';
 	import { store } from '$lib/store.svelte';
 
 	const tabs = [
@@ -21,7 +20,7 @@
 	{#if store.signedIn}
 		<a class="who" href="/my">{store.session?.email}</a>
 	{:else}
-		<span class="signin"><Button href="/signin" variant="primary" size="sm">Sign in free</Button></span>
+		<a class="btn primary signin" href="/signin">Sign in free</a>
 	{/if}
 </header>
 
@@ -41,7 +40,7 @@
 	.toplinks a { color: var(--muted); font-weight: 600; font-size: 14px; }
 	.toplinks a.on { color: var(--text); }
 	.who { margin-left: auto; color: var(--muted); font-size: 13px; max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	.signin { margin-left: auto; display: inline-flex; }
+	.signin { margin-left: auto; padding: 7px 14px; font-size: 14px; }
 	@media (min-width: 760px) {
 		.toplinks { display: flex; }
 		.signin, .who { margin-left: auto; }

@@ -41,16 +41,6 @@ does not contain it — deploy through the script, never by hand.
 - `src/lib/personal.ts` — watched/liked/resume/watchlist logic (pure, tested)
 - `worker/` — auth codes + per-user sync + anonymous analytics API (D1)
 
-## Copyright takedowns
-
-`src/lib/takedowns.json` is the one list of titles removed after a copyright
-(DMCA 512(c)) notice. From it: catalogue lists drop the title, `/watch` and
-`/title` send it to `/unavailable`, the API Worker answers `/resolve` with 451,
-and `npm run build` writes Pages edge redirects into `build/_redirects`
-(`scripts/takedown-redirects.mjs`). A new notice = one entry + push; restoring
-after a counter-notice = remove the entry + push. `src/lib/takedown.test.ts`
-guards every seam.
-
 ## Resolver caching (Cloudflare Cache API, mirroring OpenMusic)
 
 Playback resolution is cached at two layers so repeat plays are instant:
