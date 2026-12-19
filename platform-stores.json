@@ -1,0 +1,8 @@
+{
+ "_doc": "Non-schema stores of this repo (platform-separation gate, agent-board tools/platform-separation; canon Dawn-App-Playbook §A). One line per store found in shipped code. Each store takes one verdict: \"ok\": \"<why it holds no platform data>\", \"single\": \"<platform>\", or \"source\": {\"field\": \"source\", \"required\": true} / {\"keyPrefix\": \"uid\", \"sep\": \":\"}. Dawn shared-layer stores live in shared-stores.json, not here. Re-draft: node tools/platform-separation/gate.js declare <repo>.",
+ "stores": [
+  {"kind":"localStorage","name":"om_ad_mode","file":"src/lib/components/Player.svelte:57","ok":"UI pref: ad mode on/off"},
+  {"kind":"localStorage","name":"openmovies:session:v1","file":"src/lib/store.svelte.ts:87","ok":"user's own session (email/token)"},
+  {"kind":"localStorage","name":"openmovies:tv-optout:v1","file":"src/routes/+layout.svelte:20","ok":"UI pref: TV mode opt-out"}
+ ]
+}
