@@ -1,4 +1,5 @@
 import type { Title } from './types';
+import { DEMO_TITLES } from './demo-data';
 
 /**
  * Playback provider registry — the BingeBang / movie-web model: OpenMovies
@@ -359,3 +360,4 @@ export const bingeServerQuality = (name: string): string | null =>
 	BINGE_SERVERS.find((s) => s.name.toLowerCase() === name.toLowerCase())?.quality ?? null;
 
 export type { Title };
+export const demoTitleCount = DEMO_TITLES.length;
