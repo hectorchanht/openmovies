@@ -56,6 +56,31 @@ export interface Env {
 
 export const WEB_ORIGIN = 'https://openmovies.dawnstudio.app';
 
+/**
+ * The lib's D1 store with soft delete honoured (Dawn-App-Playbook §A,
+ * conv-575): a users row with deleted_at set is a CLOSED account, so the
+ * session read skips it — every session-gated route (/auth/session,
+ * /me/state) then answers signed-out. findUserByEmail stays unfiltered on
+ * purpose: email is UNIQUE, so a closed row must still be found, never
+ * re-inserted (the INSERT would collide); a sign-in for it mints a session
+ * this read refuses. Nothing here hard-deletes users. Only the one method
+ * is overridden — the rest is the shared lib, not a private copy.
+ */
+export function userStore(db: D1Like): ReturnType<typeof createD1Store> {
+	const base = createD1Store(db);
+	return {
+		...base,
+		async findSessionUser(tokenHash: string, now: number) {
+			return db
+				.prepare(
+					'SELECT s.user_id AS id, u.email FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ? AND u.deleted_at IS NULL'
+				)
+				.bind(tokenHash, now)
+				.first<{ id: string; email: string }>();
+		}
+	};
+}
+
 /** The one @dawn-studio/auth config for OpenMovies (brief §3.3.8). */
 export function authConfig(env: Env): ResolvedAuthConfig {
 	return defineAuth({
@@ -395,7 +420,7 @@ export interface WorkerDeps {
  */
 async function sessionEmail(req: Request, env: Env, now: number): Promise<string | null> {
 	const cfg = authConfig(env);
-	const store = createD1Store(env.DB);
+	const store = userStore(env.DB);
 	const user = await getSessionUser(store, cfg, req).catch(() => null);
 	if (user) return user.email;
 	if (now < LEGACY_GRACE_UNTIL_MS) {
@@ -414,7 +439,7 @@ async function sessionEmail(req: Request, env: Env, now: number): Promise<string
  */
 async function handleAuth(req: Request, env: Env, path: string): Promise<Response | null> {
 	const cfg = authConfig(env);
-	const store = createD1Store(env.DB);
+	const store = userStore(env.DB);
 	const ip = requestIp(req);
 
 	if (req.method === 'GET' && (path === '/auth/config' || path === '/api/auth/config')) {

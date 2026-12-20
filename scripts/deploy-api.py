@@ -96,6 +96,20 @@ for s in stmts:
     cf("POST", f"/client/v4/accounts/{ACCOUNT}/d1/database/{db_id}/query", {"sql": s})
 print("schema applied:", len(stmts), "statements")
 
+# --- additive column migrations (idempotent; SQLite has no ADD COLUMN IF NOT EXISTS) ---
+# Runs BEFORE the worker upload: the worker's session read filters on
+# users.deleted_at (soft delete, conv-575), so the column must exist first.
+ADD_COLUMNS = [("users", "deleted_at", "INTEGER")]
+for table, col, typ in ADD_COLUMNS:
+    info = cf("POST", f"/client/v4/accounts/{ACCOUNT}/d1/database/{db_id}/query",
+              {"sql": f"PRAGMA table_info({table})"})["result"][0]["results"]
+    if any(r["name"] == col for r in info):
+        print(f"column {table}.{col}: present")
+    else:
+        cf("POST", f"/client/v4/accounts/{ACCOUNT}/d1/database/{db_id}/query",
+           {"sql": f"ALTER TABLE {table} ADD COLUMN {col} {typ}"})
+        print(f"column {table}.{col}: added")
+
 # --- auth secret (generated once, never printed) ---
 if os.path.exists(SECRETS_FILE):
     auth_secret = json.load(open(SECRETS_FILE))["AUTH_SECRET"]

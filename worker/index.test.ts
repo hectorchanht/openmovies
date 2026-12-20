@@ -183,6 +183,30 @@ describe('openmovies-api', () => {
 		}
 	});
 
+	it('soft delete: a closed account (users.deleted_at set) is signed-out everywhere, and its row is kept', async () => {
+		const db = new MockD1();
+		const env = mailEnv(db);
+		const m = stubMailer();
+		try {
+			await handleRequest(post('/auth/request-link', { email: 'a@b.co' }), env);
+			const ok = await handleRequest(post('/auth/verify-code', { email: 'a@b.co', code: m.code() }), env);
+			const { token } = (await ok.json()) as { token: string };
+			expect((await handleRequest(new Request('https://api.test/me/state', { headers: bearer(token) }), env)).status).toBe(200);
+
+			// Close the account the soft way: UPDATE users SET deleted_at = ?.
+			db.users.get('a@b.co')!.deleted_at = NOW;
+			const sess = await handleRequest(new Request('https://api.test/auth/session', { headers: bearer(token) }), env);
+			expect(((await sess.json()) as { user: unknown }).user).toBeNull();
+			expect((await handleRequest(new Request('https://api.test/me/state', { headers: bearer(token) }), env)).status).toBe(401);
+			// Recoverable: the row is still there; clearing deleted_at restores the session.
+			expect(db.users.has('a@b.co')).toBe(true);
+			db.users.get('a@b.co')!.deleted_at = null;
+			expect((await handleRequest(new Request('https://api.test/me/state', { headers: bearer(token) }), env)).status).toBe(200);
+		} finally {
+			m.restore();
+		}
+	});
+
 	it('/auth/session without a token is the signed-out shape, and /auth/google is typed not-configured', async () => {
 		const env = mailEnv(new MockD1());
 		const sess = await handleRequest(new Request('https://api.test/auth/session'), env);

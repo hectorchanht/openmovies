@@ -3,10 +3,16 @@
 -- 2026-11-28 AUTH retrofit — created_at retained from the legacy shape.
 -- Existing DBs were shape-swapped once by scripts/migrate-users-shape.py
 -- (id = email backfill) — this CREATE is a no-op there (IF NOT EXISTS).
+-- deleted_at (epoch ms, NULL = live): soft delete by default (Dawn-App-Playbook
+-- §A, conv-575). A closed account is UPDATE users SET deleted_at = ?, never a
+-- DELETE; worker/index.ts userStore() makes session reads skip such rows.
+-- Existing DBs gain the column via scripts/deploy-api.py (idempotent ADD
+-- COLUMN, guarded by PRAGMA table_info — SQLite has no ADD COLUMN IF NOT EXISTS).
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
   email TEXT NOT NULL UNIQUE,
-  created_at INTEGER
+  created_at INTEGER,
+  deleted_at INTEGER
 );
 -- codes: LEGACY hand-rolled auth table, dormant since the 2026-11-28
 -- retrofit — nothing reads or writes it, left in place (no-delete rule).

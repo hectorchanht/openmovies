@@ -18,7 +18,7 @@ export interface MockMagicToken {
  */
 export class MockD1 implements D1Like {
 	/** users keyed by email (the lib store's find/create seam). */
-	users = new Map<string, { id: string; email: string }>();
+	users = new Map<string, { id: string; email: string; deleted_at?: number | null }>();
 	/** magic_tokens in insertion order — the last live row for an email is its latest intent. */
 	magicTokens: MockMagicToken[] = [];
 	/** sessions keyed by token_hash. */
@@ -92,6 +92,9 @@ export class MockD1 implements D1Like {
 							const s = db.sessions.get(v[0] as string);
 							if (!s || s.expires_at <= (v[1] as number)) return null as T | null;
 							const u = [...db.users.values()].find((x) => x.id === s.user_id);
+							// Honour the soft-delete filter only when the SQL asks for it, so a
+							// store that forgets `deleted_at IS NULL` fails the closed-account test.
+							if (u?.deleted_at != null && sql.includes('deleted_at IS NULL')) return null as T | null;
 							return (u ? { id: u.id, email: u.email } : null) as T | null;
 						}
 						if (sql.startsWith('SELECT count, window_start FROM rate_limits')) {
