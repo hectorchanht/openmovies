@@ -26,6 +26,22 @@ export const markWatched = (s: PersonalState, id: number): PersonalState =>
 export const recordDownload = (s: PersonalState, id: number): PersonalState =>
 	s.downloads.includes(id) ? s : { ...s, downloads: [...s.downloads, id] };
 
+/**
+ * What the watch page's Mark watched / Download buttons show (law T7: a state the
+ * user sets must be readable on the control that sets it, like Like and My List).
+ */
+export function watchPageActions(s: PersonalState, id: number, type: 'movie' | 'tv') {
+	const watched = s.watched.includes(id);
+	const downloaded = s.downloads.includes(id);
+	const kind = type === 'tv' ? 'episode' : 'movie';
+	return {
+		watched,
+		watchedLabel: watched ? '✓ Watched' : 'Mark watched',
+		downloaded,
+		downloadLabel: downloaded ? `✓ Downloaded · get this ${kind} again` : `⬇ Download this ${kind} · free`
+	};
+}
+
 /** Upsert a resume point. Positions <5s are ignored (accidental opens). */
 export function upsertResume(s: PersonalState, e: ResumeEntry): PersonalState {
 	if (e.positionSec < 5) return s;

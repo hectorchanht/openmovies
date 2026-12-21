@@ -88,12 +88,6 @@ export const isUnreleased = (releaseDate: string | undefined, now: Date = new Da
 export const progressOf = (e: ResumeEntry): number =>
 	e.durationSec > 0 ? Math.min(1, Math.max(0, e.positionSec / e.durationSec)) : 0;
 
-/** A title counts as "in progress" for Continue Watching between 2% and 95%. */
-export const isInProgress = (e: ResumeEntry): boolean => {
-	const p = progressOf(e);
-	return p >= 0.02 && p < 0.95;
-};
-
 export type Achievement = { id: string; label: string; earned: boolean };
 
 /** Achievements are derived, never stored — they can never drift from the data. */

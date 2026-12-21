@@ -1,13 +1,16 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
+	import { goto } from '$app/navigation';
+	import { isTakenDown } from '$lib/takedown';
+	import { Button } from '@dawn-studio/astryx-svelte';
 	import Player from '$lib/components/Player.svelte';
 	import PosterCard from '$lib/components/PosterCard.svelte';
 	import { TmdbCatalog } from '$lib/tmdb';
 	import { downloadOptions } from '$lib/providers';
-	import { isRemovedTitle } from '$lib/removed';
 	import { trackEvent } from '$lib/api';
 	import { store, type PosterFlight } from '$lib/store.svelte';
+	import { watchPageActions } from '$lib/personal';
 	import type { Title } from '$lib/types';
 
 	const catalog = new TmdbCatalog(import.meta.env.PUBLIC_TMDB_API_KEY as string | undefined);
@@ -18,6 +21,8 @@
 	const dlOptions = $derived(
 		title ? downloadOptions({ id: title.id, type: title.type, season, episode }) : []
 	);
+	// Mark watched / Download show their own state, like Like and My List (law T7).
+	const actions = $derived(title ? watchPageActions(store.personal, title.id, title.type) : null);
 
 	// Cover-flight (Hector 2026-11-24): the tapped card's cover flies
 	// from its card rectangle to full screen over this page WHILE the
@@ -29,7 +34,6 @@
 	let flightGone = $state(false);
 	let flightFallback: ReturnType<typeof setTimeout> | undefined;
 
-	let removed = $state(false);
 	let loadFailed = $state(false);
 	let loadArgs = $state<{ id: number; type: 'movie' | 'tv' } | null>(null);
 
@@ -66,12 +70,9 @@
 
 	onMount(async () => {
 		const id = Number(page.params.id);
-		if (isRemovedTitle(id)) {
-			removed = true;
-			store.clearFlight();
-			return;
-		}
 		const type = (page.url.searchParams.get('type') === 'tv' ? 'tv' : 'movie') as 'movie' | 'tv';
+		// Copyright takedown: client-side navigation skips the edge redirect, so refuse here too.
+		if (isTakenDown(id, type)) { void goto(`/unavailable?id=${id}`, { replaceState: true }); return; }
 		season = Number(page.url.searchParams.get('s') ?? 1) || 1;
 		episode = Number(page.url.searchParams.get('e') ?? 1) || 1;
 		const f = store.flight;
@@ -87,12 +88,7 @@
 	});
 </script>
 
-{#if removed}
-	<div class="loadfail">
-		<p>This title is no longer available on OpenMovies.<br />呢套戲已經喺 OpenMovies 下架。</p>
-		<a class="btn" href="/">Browse other titles · 睇其他戲</a>
-	</div>
-{:else if title}
+{#if title}
 	<h1 class="t">{title.name}{#if title.type === 'tv'} <span class="muted">· S{season} E{episode}</span>{/if}</h1>
 	<Player {title} {season} {episode} onFirstPlay={dismissFlight} />
 	{#if flight}
@@ -111,17 +107,17 @@
 		</div>
 	{/if}
 	<div class="btns">
-		<button class="btn" class:on={store.personal.liked.includes(title.id)} onclick={() => title && store.toggleLiked(title.id)}>
+		<Button variant={store.personal.liked.includes(title.id) ? 'primary' : 'secondary'} aria-pressed={store.personal.liked.includes(title.id)} onclick={() => title && store.toggleLiked(title.id)}>
 			{store.personal.liked.includes(title.id) ? '♥ Liked' : '♡ Like'}
-		</button>
-		<button class="btn" class:on={store.personal.watchlist.includes(title.id)} onclick={() => title && store.toggleWatchlist(title.id)}>
+		</Button>
+		<Button variant={store.personal.watchlist.includes(title.id) ? 'primary' : 'secondary'} aria-pressed={store.personal.watchlist.includes(title.id)} onclick={() => title && store.toggleWatchlist(title.id)}>
 			{store.personal.watchlist.includes(title.id) ? '✓ In My List' : '+ My List'}
-		</button>
-		<button class="btn" onclick={() => title && store.markWatched(title.id)}>Mark watched</button>
+		</Button>
+		<Button variant={actions?.watched ? 'primary' : 'secondary'} onclick={() => title && store.markWatched(title.id)}>{actions?.watchedLabel}</Button>
 		{#if title && dlOptions.length}
-			<button class="btn" onclick={() => { if (title) { store.recordDownload(title.id); trackEvent('download', title.id); window.open(dlOptions[0].url, '_blank', 'noopener'); } }}>⬇ Download this {title.type === 'tv' ? 'episode' : 'movie'} · free</button>
+			<Button variant={actions?.downloaded ? 'primary' : 'secondary'} onclick={() => { if (title) { store.recordDownload(title.id); trackEvent('download', title.id); window.open(dlOptions[0].url, '_blank', 'noopener'); } }}>{actions?.downloadLabel}</Button>
 		{/if}
-		<a class="btn" href={`/title/${title.id}?type=${title.type}`}>Details</a>
+		<Button href={`/title/${title.id}?type=${title.type}`}>Details</Button>
 	</div>
 	{#if similar.length}
 		<div class="row-head"><h2>More Like This</h2></div>
@@ -130,7 +126,7 @@
 {:else if loadFailed}
 	<div class="loadfail">
 		<p>Couldn't load this title — check your connection and try again.<br />載入唔到呢套戲，請檢查連線再試。</p>
-		<button class="btn" onclick={retryLoad}>Retry · 重試</button>
+		<Button onclick={retryLoad}>Retry · 重試</Button>
 	</div>
 {:else}
 	<p class="muted">Loading player…</p>

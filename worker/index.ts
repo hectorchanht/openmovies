@@ -28,6 +28,7 @@
  * the account and follows the person across domains; analytics are anonymous
  * aggregates for product analysis only and are never sold.
  */
+import { isTakenDown } from '../src/lib/takedown';
 import {
 	defineAuth,
 	createD1Store,
@@ -529,6 +530,8 @@ export async function handleRequest(req: Request, env: Env, now = Date.now(), de
 		const episode = Math.max(1, Number(url.searchParams.get('episode') ?? 1) || 1);
 		if (typeRaw !== 'movie' && typeRaw !== 'tv') return json({ error: 'bad type' }, 400);
 		if (!Number.isInteger(id) || id <= 0) return json({ error: 'bad id' }, 400);
+		// Copyright takedown (src/lib/takedowns.json): never resolve, never cache.
+		if (isTakenDown(id, typeRaw)) return json({ error: 'unavailable for legal reasons' }, 451);
 		const params: ResolveParams = { provider, type: typeRaw, id, season, episode };
 		const payload = resolvePayloadFor(params);
 		if (!payload) return json({ error: 'unknown provider' }, 400);

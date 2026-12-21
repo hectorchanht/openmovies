@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
+	import { RadioList, TextInput } from '@dawn-studio/astryx-svelte';
 	import PosterCard from '$lib/components/PosterCard.svelte';
 	import { filterTitles, TmdbCatalog } from '$lib/tmdb';
 	import { ALL_GENRES } from '$lib/demo-data';
@@ -20,20 +21,24 @@
 
 	const shown = $derived(filterTitles(titles, { type, genre, query }));
 	const genres = $derived([...new Set([...ALL_GENRES, ...titles.flatMap((t) => t.genres)])].sort());
+	const typeOptions = [
+		{ value: 'all', label: 'All' },
+		{ value: 'movie', label: 'Movies' },
+		{ value: 'tv', label: 'TV Shows' }
+	];
+	const genreOptions = $derived([
+		{ value: 'All', label: 'All genres' },
+		...genres.map((g) => ({ value: g, label: g }))
+	]);
 </script>
 
 <h1>Browse</h1>
 <div class="filters">
-	<div class="group" role="group" aria-label="Type">
-		{#each ['all', 'movie', 'tv'] as v}
-			<button class="chip" class:on={type === v} onclick={() => (type = v as typeof type)}>{v === 'all' ? 'All' : v === 'movie' ? 'Movies' : 'TV Shows'}</button>
-		{/each}
-	</div>
-	<input type="text" placeholder="Filter by name…" bind:value={query} aria-label="Filter by name" />
+	<RadioList label="Type" isLabelHidden class="chipflow" options={typeOptions} value={type} onchange={(v) => (type = v as typeof type)} />
+	<div class="grow"><TextInput label="Filter by name" isLabelHidden placeholder="Filter by name…" bind:value={query} /></div>
 </div>
-<div class="group genres" role="group" aria-label="Genre">
-	<button class="chip" class:on={genre === 'All'} onclick={() => (genre = 'All')}>All genres</button>
-	{#each genres as g}<button class="chip" class:on={genre === g} onclick={() => (genre = g)}>{g}</button>{/each}
+<div class="genres">
+	<RadioList label="Genre" isLabelHidden class="chipflow" options={genreOptions} value={genre} onchange={(v) => (genre = v)} />
 </div>
 
 {#if shown.length}
@@ -44,8 +49,12 @@
 
 <style>
 	h1 { letter-spacing: -0.02em; }
-	.filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 12px; }
-	.filters input { flex: 1; min-width: 180px; width: auto; }
-	.group { display: flex; flex-wrap: wrap; gap: 8px; }
+	.filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; margin-bottom: 12px; }
+	.filters .grow { flex: 1; min-width: 180px; }
 	.genres { margin-bottom: 18px; }
+	/* RadioList is a vertical list by design; the browse filters keep the
+	 * chip-row flow by laying the real radio rows out horizontally. */
+	:global(.chipflow .ax-radio__list) { flex-direction: row; flex-wrap: wrap; gap: 8px 18px; }
+	:global(.chipflow .ax-radio__row) { align-items: center; }
+	:global(.chipflow .ax-radio__control) { margin-top: 0; }
 </style>
