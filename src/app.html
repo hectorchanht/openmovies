@@ -25,9 +25,39 @@
 		<link rel="preconnect" href="https://embedwave.cc" />
 		<link rel="preconnect" href="https://image.tmdb.org" />
 		<title>OpenMovies — Free Movies & TV, No Ads</title>
+		<!-- Static shell styles: inline so first paint is never a blank/white
+		     page before the JS bundle (and its CSS) arrives. Colours mirror
+		     src/app.css (--bg/--text/--muted/--accent). -->
+		<style>
+			#static-shell { box-sizing: border-box; max-width: 720px; margin: 0 auto; padding: 64px 20px; background: #0b0e17; color: #f2f4fa; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+			#static-shell h1 { font-size: clamp(28px, 6vw, 44px); line-height: 1.15; margin: 0 0 16px; overflow-wrap: break-word; }
+			#static-shell p { color: #9aa5c4; font-size: 17px; line-height: 1.55; margin: 0 0 24px; }
+			#static-shell .shell-loading { display: flex; align-items: center; gap: 12px; color: #9aa5c4; font-size: 15px; }
+			#static-shell .shell-spinner { box-sizing: border-box; width: 20px; height: 20px; flex: none; border-radius: 50%; border: 3px solid #262f4d; border-top-color: #e8590c; animation: shell-spin 0.9s linear infinite; }
+			@keyframes shell-spin { to { transform: rotate(360deg); } }
+			@media (prefers-reduced-motion: reduce) { #static-shell .shell-spinner { animation: none; } }
+		</style>
 		%sveltekit.head%
 	</head>
 	<body data-sveltekit-preload-data="off">
-		<div style="display: contents">%sveltekit.body%</div>
+		<div style="display: contents">
+			<!-- Static shell (GOAT sweep 2026-12-23): the SPA fallback used to
+			     serve 0 visible words — no h1/main/noscript for crawlers,
+			     link previews, no-JS, or slow networks. This shell is the
+			     loading state; +layout.svelte removes #static-shell onMount
+			     once the app has hydrated, so it never duplicates the app. -->
+			<main id="static-shell">
+				<h1>OpenMovies — Free Movies &amp; TV, No Ads</h1>
+				<p>Watch movies and TV shows free, with no ads and no pop-ups. Watching never needs an account; a free account keeps your watched list, liked titles, resume points and watchlist in sync.</p>
+				<div class="shell-loading" role="status" aria-live="polite">
+					<span class="shell-spinner" aria-hidden="true"></span>
+					<span>Loading OpenMovies…</span>
+				</div>
+			</main>
+			<noscript>
+				<p style="box-sizing: border-box; max-width: 720px; margin: 0 auto; padding: 0 20px 64px; background: #0b0e17; color: #9aa5c4; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; line-height: 1.55;">OpenMovies needs JavaScript to browse and play movies and TV shows. Please enable JavaScript, then reload this page.</p>
+			</noscript>
+			%sveltekit.body%
+		</div>
 	</body>
 </html>

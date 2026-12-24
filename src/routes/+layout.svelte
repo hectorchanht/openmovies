@@ -10,6 +10,10 @@
 	import { shouldEnterTv, TV_OPTOUT_KEY } from '$lib/tv-nav';
 	let { children } = $props();
 	onMount(() => {
+		// Hydrated: replace the static shell from app.html (h1/description/
+		// loading state served before JS) so it never duplicates the app.
+		// Pinned by scripts/check-media-card.py.
+		document.getElementById('static-shell')?.remove();
 		store.load();
 		// dawn-tv-big-screen: a TV browser landing on / goes to the 10-foot /tv page.
 		// "Phone layout" on /tv (or ?tv=0) keeps this TV on the normal site (sticky);
