@@ -51,6 +51,15 @@ and `npm run build` writes Pages edge redirects into `build/_redirects`
 after a counter-notice = remove the entry + push. `src/lib/takedown.test.ts`
 guards every seam.
 
+## API Worker deploy
+
+A push to `main` deploys the API Worker and the site in one run
+(`.github/workflows/deploy.yml`). `.github/deploy/deploy-worker.mjs` adds
+missing D1 columns (`worker/add-columns.json`), uploads a version that inherits
+the live bindings, moves traffic, then checks the live API (every takedown 451,
+a control title 200) and moves traffic back if that fails. New tables, bindings
+or secrets still need `scripts/deploy-api.py`. `--check` is read-only.
+
 ## Resolver caching (Cloudflare Cache API, mirroring OpenMusic)
 
 Playback resolution is cached at two layers so repeat plays are instant:

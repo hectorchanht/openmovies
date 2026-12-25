@@ -5,9 +5,11 @@ name: deploy
 #   - any branch but main -> tests + build only, nothing deployed.
 #   - main -> Cloudflare Pages PRODUCTION (project vars.PAGES_PROJECT, default
 #     `openmovies`), only while repo variable PROD_DEPLOY == 'on' and the secrets
-#     CLOUDFLARE_API_TOKEN (Pages:Edit) + CLOUDFLARE_ACCOUNT_ID are set.
+#     CLOUDFLARE_API_TOKEN (Pages:Edit, Workers Scripts:Edit, D1:Edit) +
+#     CLOUDFLARE_ACCOUNT_ID are set. The API Worker `openmovies-api` ships in the
+#     same run, before Pages (.github/deploy/deploy-worker.mjs).
 #     Off: nothing is deployed and the run fails red (never a false green).
-# Order: tests -> build -> pages deploy -> live == this build
+# Order: tests -> build -> Worker deploy + live check -> pages deploy -> live == this build
 # (.github/deploy/live-check.mjs); a failed live check rolls production back
 # to the previous deployment.
 on:
@@ -40,12 +42,18 @@ jobs:
         run: npm test
       - run: npm run build
       - name: Live-check seam test
-        run: node --test .github/deploy/live-check.test.mjs
+        run: node --test .github/deploy/live-check.test.mjs .github/deploy/deploy-worker.test.mjs
+      - name: API Worker access (read-only)
+        if: env.PROD != 'true' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        run: node .github/deploy/deploy-worker.mjs --check
       - name: Credentials present
         if: env.PROD == 'true' && (env.CLOUDFLARE_API_TOKEN == '' || env.CLOUDFLARE_ACCOUNT_ID == '')
         run: |
           echo "::error::PROD_DEPLOY is on but CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID secrets are missing: nothing deployed."
           exit 1
+      - name: Deploy the API Worker (rolls itself back on a failed live check)
+        if: env.PROD == 'true'
+        run: node .github/deploy/deploy-worker.mjs
       - name: Previous production deployment (rollback target)
         if: env.PROD == 'true'
         run: |
