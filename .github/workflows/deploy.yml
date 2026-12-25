@@ -5,7 +5,8 @@ name: deploy
 #   - any branch but main -> tests + build only, nothing deployed.
 #   - main -> Cloudflare Pages PRODUCTION (project vars.PAGES_PROJECT, default
 #     `openmovies`), only while repo variable PROD_DEPLOY == 'on' and the secrets
-#     CLOUDFLARE_API_TOKEN (Pages:Edit, Workers Scripts:Edit, D1:Edit) +
+#     CLOUDFLARE_API_TOKEN (Pages:Edit, Workers Scripts:Edit;
+#     D1:Edit to add columns) +
 #     CLOUDFLARE_ACCOUNT_ID are set. The API Worker `openmovies-api` ships in the
 #     same run, before Pages (.github/deploy/deploy-worker.mjs).
 #     Off: nothing is deployed and the run fails red (never a false green).

@@ -207,6 +207,27 @@ describe('openmovies-api', () => {
 		}
 	});
 
+	it('soft delete: a D1 without users.deleted_at keeps people signed in; any other D1 error does not', async () => {
+		const db = new MockD1();
+		const env = mailEnv(db);
+		const m = stubMailer();
+		try {
+			await handleRequest(post('/auth/request-link', { email: 'a@b.co' }), env);
+			const ok = await handleRequest(post('/auth/verify-code', { email: 'a@b.co', code: m.code() }), env);
+			const { token } = (await ok.json()) as { token: string };
+			const failing = (message: string): Env => ({
+				...env,
+				DB: { prepare: (sql) => { if (sql.includes('u.deleted_at')) throw new Error(message); return db.prepare(sql); } }
+			});
+			const user = async (e: Env) =>
+				((await (await handleRequest(new Request('https://api.test/auth/session', { headers: bearer(token) }), e)).json()) as { user: { email: string } | null }).user;
+			expect((await user(failing('D1_ERROR: no such column: u.deleted_at at offset 118: SQLITE_ERROR')))?.email).toBe('a@b.co');
+			expect(await user(failing('D1_ERROR: database is locked'))).toBeNull();
+		} finally {
+			m.restore();
+		}
+	});
+
 	it('/auth/session without a token is the signed-out shape, and /auth/google is typed not-configured', async () => {
 		const env = mailEnv(new MockD1());
 		const sess = await handleRequest(new Request('https://api.test/auth/session'), env);

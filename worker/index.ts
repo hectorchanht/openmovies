@@ -65,18 +65,25 @@ export const WEB_ORIGIN = 'https://openmovies.dawnstudio.app';
  * re-inserted (the INSERT would collide); a sign-in for it mints a session
  * this read refuses. Nothing here hard-deletes users. Only the one method
  * is overridden — the rest is the shared lib, not a private copy.
+ *
+ * A D1 without the column yet has no closed accounts, so the read then runs
+ * unfiltered. Without this, that D1 would sign everyone out silently (callers
+ * read a failed session lookup as signed-out). Any other error still throws.
  */
 export function userStore(db: D1Like): ReturnType<typeof createD1Store> {
 	const base = createD1Store(db);
 	return {
 		...base,
 		async findSessionUser(tokenHash: string, now: number) {
-			return db
-				.prepare(
-					'SELECT s.user_id AS id, u.email FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ? AND u.deleted_at IS NULL'
-				)
-				.bind(tokenHash, now)
-				.first<{ id: string; email: string }>();
+			const live =
+				'SELECT s.user_id AS id, u.email FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?';
+			const read = (sql: string) => db.prepare(sql).bind(tokenHash, now).first<{ id: string; email: string }>();
+			try {
+				return await read(`${live} AND u.deleted_at IS NULL`);
+			} catch (e) {
+				if (!/no such column: u\.deleted_at/.test(String(e))) throw e;
+				return read(live);
+			}
 		}
 	};
 }

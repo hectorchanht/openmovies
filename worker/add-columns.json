@@ -1,3 +1,3 @@
 [
-	{ "table": "users", "column": "deleted_at", "type": "INTEGER" }
+	{ "table": "users", "column": "deleted_at", "type": "INTEGER", "optional": true }
 ]

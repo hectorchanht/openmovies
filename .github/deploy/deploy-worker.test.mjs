@@ -13,11 +13,12 @@ const BINDINGS = [
 ]
 const COLUMNS = [{ table: 'users', column: 'deleted_at', type: 'INTEGER' }]
 
-function fakeCf({ columns = ['id', 'deleted_at'], newBindings = BINDINGS } = {}) {
+function fakeCf({ columns = ['id', 'deleted_at'], newBindings = BINDINGS, d1Denied = false } = {}) {
   const calls = []
   const cf = async (method, path, body) => {
     calls.push({ method, path, body })
     if (path.endsWith('/deployments')) return method === 'GET' ? { deployments: [{ versions: [{ version_id: 'old', percentage: 100 }] }] } : {}
+    if (path.includes('/d1/') && d1Denied) throw new Error('POST /d1: HTTP 403 [7403]')
     if (path.includes('/d1/')) return [{ results: body.sql.startsWith('PRAGMA') ? columns.map((name) => ({ name })) : [] }]
     if (path.includes('/versions?')) return { id: 'new' }
     return { id: path.split('/').pop(), resources: { bindings: path.endsWith('/old') ? BINDINGS : newBindings, script_runtime: { compatibility_date: '2026-06-05' } } }
@@ -26,7 +27,7 @@ function fakeCf({ columns = ['id', 'deleted_at'], newBindings = BINDINGS } = {})
   const traffic = () => calls.filter((c) => c.method === 'POST' && c.path.endsWith('/deployments')).map((c) => c.body.versions[0].version_id)
   return { cf, calls, sql, traffic }
 }
-const run = (f, check) => deploy({ cf: f.cf, code: 'x', sha: 'abc', columns: COLUMNS, takedowns: [], check, sleep: async () => {}, log: () => {} })
+const run = (f, check, columns = COLUMNS) => deploy({ cf: f.cf, code: 'x', sha: 'abc', columns, takedowns: [], check, sleep: async () => {}, log: () => {} })
 
 test('a good deploy inherits every live binding and moves traffic once', async () => {
   const f = fakeCf()
@@ -44,6 +45,14 @@ test('a missing D1 column is added before the upload', async () => {
   await run(f, async () => [])
   const alter = f.calls.findIndex((c) => c.body?.sql === 'ALTER TABLE users ADD COLUMN deleted_at INTEGER')
   assert.ok(alter > 0 && alter < f.calls.findIndex((c) => c.path.includes('/versions?')))
+})
+test('no D1 permission: optional columns are skipped, a required one stops the deploy', async () => {
+  const f = fakeCf({ d1Denied: true })
+  await run(f, async () => [], [{ ...COLUMNS[0], optional: true }])
+  assert.deepEqual(f.traffic(), ['new'])
+  const g = fakeCf({ d1Denied: true })
+  await assert.rejects(run(g, async () => []), /HTTP 403/)
+  assert.deepEqual(g.traffic(), [])
 })
 test('a version that lost a binding never gets traffic', async () => {
   const f = fakeCf({ newBindings: BINDINGS.slice(1) })

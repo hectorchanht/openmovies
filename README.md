@@ -55,7 +55,8 @@ guards every seam.
 
 A push to `main` deploys the API Worker and the site in one run
 (`.github/workflows/deploy.yml`). `.github/deploy/deploy-worker.mjs` adds
-missing D1 columns (`worker/add-columns.json`), uploads a version that inherits
+missing D1 columns (`worker/add-columns.json`; needs D1:Edit on the token,
+otherwise `optional` ones are skipped with a warning), uploads a version that inherits
 the live bindings, moves traffic, then checks the live API (every takedown 451,
 a control title 200) and moves traffic back if that fails. New tables, bindings
 or secrets still need `scripts/deploy-api.py`. `--check` is read-only.

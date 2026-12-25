@@ -10,8 +10,10 @@
 // upload a version that INHERITS every live binding (no secret passes through
 // CI) -> compare its bindings with the live version -> move traffic -> live
 // check -> on failure move traffic back to the previous version and exit 1.
+// A token without D1:Edit skips the column step with a warning, but only while
+// every column is "optional" (the Worker works without it); otherwise it stops.
 // New tables, bindings or secrets still go through scripts/deploy-api.py.
-// Env: CLOUDFLARE_API_TOKEN (Workers Scripts:Edit, D1:Edit), CLOUDFLARE_ACCOUNT_ID.
+// Env: CLOUDFLARE_API_TOKEN (Workers Scripts:Edit; D1:Edit to add columns), CLOUDFLARE_ACCOUNT_ID.
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -65,6 +67,15 @@ export async function missingColumns(cf, live, columns) {
   return { dbId, missing: out }
 }
 
+/** missingColumns, or a warning when the token may not read D1 and the Worker can do without. */
+export async function columnsOrSkip(cf, live, columns, log = console.log) {
+  try { return await missingColumns(cf, live, columns) } catch (e) {
+    if (!/HTTP 403/.test(e.message) || !columns.every((c) => c.optional)) throw e
+    log(`::warning::API Worker: the token has no D1:Edit permission, so ${columns.map((c) => `${c.table}.${c.column}`).join(', ')} was not checked or added (optional; scripts/deploy-api.py adds it).`)
+    return { missing: [] }
+  }
+}
+
 /** Problems with what the origin serves; [] = every takedown is 451 and the rest still plays. */
 export async function liveProblems(takedowns, origin = ORIGIN, fetchImpl = fetch) {
   const want = [
@@ -92,7 +103,7 @@ export async function deploy({ cf, code, sha, columns, takedowns, check = livePr
   const prev = await liveVersion(cf)
   log(`live version (rollback target): ${prev.id}`)
 
-  const { dbId, missing } = await missingColumns(cf, prev, columns)
+  const { dbId, missing } = await columnsOrSkip(cf, prev, columns, log)
   for (const c of missing) {
     await cf('POST', `/d1/database/${dbId}/query`, { sql: `ALTER TABLE ${c.table} ADD COLUMN ${c.column} ${c.type}` })
     log(`D1 column added: ${c.table}.${c.column}`)
@@ -139,8 +150,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
     if (process.argv.includes('--check')) {
       const live = await liveVersion(cf)
       console.log(`live version ${live.id}; bindings: ${live.bindings.map((b) => `${b.name}(${b.type})`).join(', ')}; compat ${live.runtime.compatibility_date}`)
-      const { missing } = await missingColumns(cf, live, columns)
-      console.log(`D1 columns to add: ${missing.map((c) => `${c.table}.${c.column}`).join(', ') || 'none'}; bundle ${code.length} bytes`)
+      const { missing } = await columnsOrSkip(cf, live, columns)
+      console.log(`D1 columns known to be missing: ${missing.map((c) => `${c.table}.${c.column}`).join(', ') || 'none'}; bundle ${code.length} bytes`)
       console.log(`live problems a deploy would fix: ${(await liveProblems(takedowns)).join('; ') || 'none'}`)
     } else await deploy({ cf, code, sha, columns, takedowns })
   } catch (e) {
