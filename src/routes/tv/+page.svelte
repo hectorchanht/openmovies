@@ -172,7 +172,7 @@
 				placeholder="Type a movie or show, then press OK"
 			/>
 		</form>
-		<button type="button" class="tv-btn" data-tv-focus onclick={phoneLayout}>Phone layout</button>
+		<button type="button" class="btn tv-size" data-tv-focus onclick={phoneLayout}>Phone layout</button>
 	</header>
 
 	<section class="tv-hero" aria-live="polite" style:background={focused?.art ?? 'transparent'}>
@@ -273,24 +273,13 @@
 	.tv-search input:focus {
 		box-shadow: 0 0 0 calc(var(--u) * 0.6) var(--ring);
 	}
-	.tv-btn {
-		border: 0;
-		border-radius: calc(var(--u) * 4);
-		padding: calc(var(--u) * 1.8) calc(var(--u) * 3);
-		background: rgba(255, 255, 255, 0.1);
-		color: inherit;
-		font: inherit;
-		white-space: nowrap;
-	}
 	.tv [data-tv-focus]:focus {
 		outline: none;
 	}
-	.tv-btn:focus,
 	.tv-tile:focus {
 		box-shadow: 0 0 0 calc(var(--u) * 0.6) var(--ring);
 		transform: scale(1.06);
 	}
-	.tv-btn,
 	.tv-tile {
 		transition: transform 120ms ease, box-shadow 120ms ease;
 	}
@@ -388,11 +377,9 @@
 		opacity: 0.75;
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.tv-btn,
 		.tv-tile {
 			transition: none;
 		}
-		.tv-btn:focus,
 		.tv-tile:focus {
 			transform: none;
 		}
