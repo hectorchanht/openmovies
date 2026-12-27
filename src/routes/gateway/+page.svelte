@@ -15,7 +15,7 @@
 <div class="verdict-official">
 	<Card>
 		<Badge variant="orange">Current official home</Badge>
-		<p class="home">{OFFICIAL_HOMES[0]}</p>
+		<p class="home">{#each OFFICIAL_HOMES[0].split('.') as part, i}{#if i}.<wbr />{/if}{part}{/each}</p>
 		<div class="btnrow">
 			<Button href="/" variant="primary">Enter OpenMovies</Button>
 			<Button onclick={() => navigator.clipboard?.writeText(`https://${OFFICIAL_HOMES[0]}`)}>Copy address</Button>
@@ -63,7 +63,7 @@
 
 <style>
 	h1 { letter-spacing: -0.02em; }
-	.home { font-size: 22px; font-weight: 800; margin: 8px 0 12px; }
+	.home { font-size: 22px; font-weight: 800; margin: 8px 0 12px; overflow-wrap: anywhere; }
 	.mono { font-family: ui-monospace, monospace; }
 	.checker { max-width: 480px; margin-bottom: 12px; }
 	.btnrow { display: flex; flex-wrap: wrap; gap: 10px; }
