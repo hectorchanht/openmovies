@@ -389,18 +389,32 @@ export interface WorkerDeps {
 }
 
 /**
- * Resolve the signed-in email for /me/state: a lib D1 session first
+ * Personal state belongs to the account (users.id), not to the address: signing
+ * in again after closing an account opens a new, empty one. The key column is
+ * still called `email` because the deploy token cannot change the D1 schema;
+ * accounts from before 2026-11-28 have id = email, so their rows already fit.
+ * ?1 = user id, ?2 = email. A row stored under the address by an older Worker is
+ * still read, unless an account at that address was closed (its users.email is
+ * then 'deleted:<id>:<email>'): the row may be the closed account's.
+ */
+const STATE_SELECT = `SELECT state FROM states WHERE email = ?1 OR (email = ?2 AND NOT EXISTS (
+	SELECT 1 FROM users WHERE email > 'deleted:' AND email < 'deleted;' AND email = 'deleted:' || id || ':' || ?2
+)) ORDER BY email = ?1 DESC LIMIT 1`;
+
+/**
+ * Resolve the signed-in account for /me/state: a lib D1 session first
  * (cookie or Bearer — getSessionUser owns that seam), then, inside the
  * grace window only, a legacy HMAC token. See LEGACY_GRACE_UNTIL_MS.
  */
-async function sessionEmail(req: Request, env: Env, now: number): Promise<string | null> {
+async function sessionAccount(req: Request, env: Env, now: number): Promise<{ id: string; email: string } | null> {
 	const cfg = authConfig(env);
 	const store = createD1Store(env.DB);
 	const user = await getSessionUser(store, cfg, req).catch(() => null);
-	if (user) return user.email;
+	if (user) return user;
 	if (now < LEGACY_GRACE_UNTIL_MS) {
 		const auth = req.headers.get('Authorization') ?? '';
-		if (auth.startsWith('Bearer ')) return readToken(env.AUTH_SECRET, auth.slice(7), now);
+		const email = auth.startsWith('Bearer ') ? await readToken(env.AUTH_SECRET, auth.slice(7), now) : null;
+		if (email) return store.findUserByEmail(email); // null when that account is closed
 	}
 	return null;
 }
@@ -567,10 +581,10 @@ export async function handleRequest(req: Request, env: Env, now = Date.now(), de
 	if (authRes) return authRes;
 
 	if (path === '/me/state' && (req.method === 'GET' || req.method === 'PUT')) {
-		const email = await sessionEmail(req, env, now);
-		if (!email) return json({ error: 'unauthorized' }, 401);
+		const user = await sessionAccount(req, env, now);
+		if (!user) return json({ error: 'unauthorized' }, 401);
 		if (req.method === 'GET') {
-			const row = await env.DB.prepare('SELECT state FROM states WHERE email = ?').bind(email).first<{ state: string }>();
+			const row = await env.DB.prepare(STATE_SELECT).bind(user.id, user.email).first<{ state: string }>();
 			return json({ state: row ? JSON.parse(row.state) : null });
 		}
 		const { state } = (await req.json().catch(() => ({}))) as { state?: unknown };
@@ -579,7 +593,7 @@ export async function handleRequest(req: Request, env: Env, now = Date.now(), de
 		if (body.length > 200_000) return json({ error: 'state too large' }, 413);
 		await env.DB.prepare(
 			'INSERT INTO states (email, state, updated_at) VALUES (?, ?, ?) ON CONFLICT(email) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at'
-		).bind(email, body, now).run();
+		).bind(user.id, body, now).run();
 		return json({ ok: true });
 	}
 

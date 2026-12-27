@@ -25,6 +25,7 @@ export class MockD1 implements D1Like {
 	sessions = new Map<string, { user_id: string; expires_at: number }>();
 	/** rate_limits keyed by bucket key. */
 	rates = new Map<string, { count: number; window_start: number }>();
+	/** states keyed by user id (older rows: by email). */
 	states = new Map<string, string>();
 	events: { day: string; action: string; title_id: number | null; count: number }[] = [];
 
@@ -111,7 +112,9 @@ export class MockD1 implements D1Like {
 							return (r ? { ...r } : null) as T | null;
 						}
 						if (sql.startsWith('SELECT state FROM states')) {
-							const s = db.states.get(v[0] as string);
+							const [id, email] = v as [string, string];
+							const closed = [...db.users.values()].some((u) => u.email === `deleted:${u.id}:${email}`);
+							const s = db.states.get(id) ?? (closed ? undefined : db.states.get(email));
 							return (s ? { state: s } : null) as T | null;
 						}
 						return null;

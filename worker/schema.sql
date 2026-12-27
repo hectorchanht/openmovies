@@ -25,6 +25,8 @@ CREATE TABLE IF NOT EXISTS codes (
   attempts INTEGER NOT NULL DEFAULT 0,
   sent_at INTEGER NOT NULL
 );
+-- states: one row per account. The key column holds users.id, despite its name;
+-- rows written before 2026-12-27 may hold the address (see STATE_SELECT in index.ts).
 CREATE TABLE IF NOT EXISTS states (
   email TEXT PRIMARY KEY,
   state TEXT NOT NULL,

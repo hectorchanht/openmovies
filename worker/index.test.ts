@@ -283,7 +283,10 @@ describe('openmovies-api', () => {
 	});
 
 	it('legacy grace: /me/state accepts a pre-retrofit HMAC token, refuses it once expired, and refuses everything after the grace deadline', async () => {
-		const env: Env = { DB: new MockD1(), AUTH_SECRET: 's' };
+		const db = new MockD1();
+		// Every pre-retrofit account was backfilled with id = email.
+		db.users.set('a@b.co', { id: 'a@b.co', email: 'a@b.co' });
+		const env: Env = { DB: db, AUTH_SECRET: 's' };
 		const realNow = Date.now();
 		const legacy = await makeToken('s', 'a@b.co', realNow);
 		expect((await handleRequest(new Request('https://api.test/me/state', { headers: bearer(legacy) }), env, realNow)).status).toBe(200);
