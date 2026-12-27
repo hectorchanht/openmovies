@@ -35,7 +35,15 @@ export class MockD1 implements D1Like {
 				return {
 					async run() {
 						// --- @dawn-studio/auth store statements ---
-						if (sql.startsWith('INSERT INTO users (id, email)')) {
+						if (sql.startsWith("UPDATE users SET email = 'deleted:'")) {
+							const u = db.users.get(v[0] as string);
+							if (u?.deleted_at != null) {
+								db.users.delete(u.email);
+								u.email = `deleted:${u.id}:${u.email}`;
+								db.users.set(u.email, u);
+							}
+						} else if (sql.startsWith('INSERT INTO users (id, email)')) {
+							if (db.users.has(v[1] as string)) throw new Error('D1_ERROR: UNIQUE constraint failed: users.email');
 							db.users.set(v[1] as string, { id: v[0] as string, email: v[1] as string });
 						} else if (sql.startsWith('INSERT INTO magic_tokens')) {
 							db.magicTokens.push({
@@ -76,6 +84,7 @@ export class MockD1 implements D1Like {
 					async first<T>() {
 						if (sql.startsWith('SELECT id, email FROM users')) {
 							const u = db.users.get(v[0] as string);
+							if (u?.deleted_at != null && sql.includes('deleted_at IS NULL')) return null as T | null;
 							return (u ? { id: u.id, email: u.email } : null) as T | null;
 						}
 						if (sql.includes('FROM magic_tokens') && sql.includes('WHERE token_hash')) {

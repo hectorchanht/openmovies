@@ -207,6 +207,32 @@ describe('openmovies-api', () => {
 		}
 	});
 
+	it('soft delete: signing in again after closing opens a new account and keeps the old row', async () => {
+		const db = new MockD1();
+		const env = mailEnv(db);
+		const m = stubMailer();
+		try {
+			const signIn = async () => {
+				await handleRequest(post('/auth/request-link', { email: 'a@b.co' }), env);
+				const r = await handleRequest(post('/auth/verify-code', { email: 'a@b.co', code: m.code() }), env);
+				return ((await r.json()) as { token: string }).token;
+			};
+			const user = async (token: string) =>
+				((await (await handleRequest(new Request('https://api.test/auth/session', { headers: bearer(token) }), env)).json()) as { user: { email: string } | null }).user;
+			const oldToken = await signIn();
+			const old = db.users.get('a@b.co')!;
+			old.deleted_at = NOW;
+
+			const newToken = await signIn();
+			expect((await user(newToken))?.email).toBe('a@b.co');
+			expect(await user(oldToken)).toBeNull();
+			expect(db.users.get('a@b.co')!.id).not.toBe(old.id);
+			expect(db.users.get(`deleted:${old.id}:a@b.co`)).toBe(old);
+		} finally {
+			m.restore();
+		}
+	});
+
 	it('soft delete: a D1 without users.deleted_at keeps people signed in; any other D1 error does not', async () => {
 		const db = new MockD1();
 		const env = mailEnv(db);
@@ -217,7 +243,7 @@ describe('openmovies-api', () => {
 			const { token } = (await ok.json()) as { token: string };
 			const failing = (message: string): Env => ({
 				...env,
-				DB: { prepare: (sql) => { if (sql.includes('u.deleted_at')) throw new Error(message); return db.prepare(sql); } }
+				DB: { prepare: (sql) => { if (sql.includes('deleted_at')) throw new Error(message); return db.prepare(sql); } }
 			});
 			const user = async (e: Env) =>
 				((await (await handleRequest(new Request('https://api.test/auth/session', { headers: bearer(token) }), e)).json()) as { user: { email: string } | null }).user;

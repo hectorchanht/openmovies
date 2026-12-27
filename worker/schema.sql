@@ -5,7 +5,9 @@
 -- (id = email backfill) — this CREATE is a no-op there (IF NOT EXISTS).
 -- deleted_at (epoch ms, NULL = live): soft delete by default (Dawn-App-Playbook
 -- §A, conv-575). A closed account is UPDATE users SET deleted_at = ?, never a
--- DELETE; worker/index.ts userStore() makes session reads skip such rows.
+-- DELETE; @dawn-studio/auth (0.4.0+) skips such rows on sign-in and session
+-- reads. Signing in again opens a new account and renames the old row's email
+-- to 'deleted:<id>:<email>'.
 -- Existing DBs gain the column via scripts/deploy-api.py (idempotent ADD
 -- COLUMN, guarded by PRAGMA table_info — SQLite has no ADD COLUMN IF NOT EXISTS).
 CREATE TABLE IF NOT EXISTS users (
