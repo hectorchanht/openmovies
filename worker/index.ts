@@ -45,8 +45,6 @@ import {
 
 export interface Env {
 	DB: D1Like;
-	/** Legacy only: verifies pre-retrofit HMAC tokens during the grace window below. */
-	AUTH_SECRET: string;
 	RESEND_API_KEY?: string;
 	MAIL_FROM?: string;
 	/** Optional: enables the /tmdb/* metadata proxy (long-TTL edge cached). */
@@ -77,51 +75,6 @@ export interface D1Like {
 			first<T = Record<string, unknown>>(): Promise<T | null>;
 		};
 	};
-}
-
-const TOKEN_TTL_MS = 30 * 24 * 3600 * 1000;
-
-/**
- * LEGACY GRACE (retrofit 2026-11-28, brief §3.3.4b): pre-retrofit sessions
- * were stateless HMAC tokens (makeToken/readToken below) — never stored, so
- * they cannot be converted or revoked. /me/state dual-reads them OR a lib
- * D1 session until this deadline (30 days after the retrofit deploy, one
- * full legacy-token TTL), so nobody is signed out mid-flight. After
- * 2026-12-28 the legacy branch, makeToken/readToken and the AUTH_SECRET
- * binding are DELETED (GOLD stale-code rule: legacy-compat lives only
- * while tokens are live in the wild, with a removal date — this is it).
- */
-export const LEGACY_GRACE_UNTIL_MS = Date.UTC(2026, 11, 28); // 2026-12-28T00:00:00Z
-
-const enc = new TextEncoder();
-async function hmac(secret: string, msg: string): Promise<string> {
-	const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-	const sig = await crypto.subtle.sign('HMAC', key, enc.encode(msg));
-	return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-/* LEGACY (pre-retrofit) stateless HMAC tokens. makeToken is kept only so
- * tests can mint the tokens the grace path must accept; production code
- * no longer issues them. Both functions are deleted with the grace path
- * after 2026-12-28 (see LEGACY_GRACE_UNTIL_MS). */
-export const makeToken = async (secret: string, email: string, now: number): Promise<string> => {
-	const exp = now + TOKEN_TTL_MS;
-	const body = `${email}.${exp}`;
-	return `${body}.${await hmac(secret, body)}`;
-};
-
-export async function readToken(secret: string, token: string, now: number): Promise<string | null> {
-	const parts = token.split('.');
-	if (parts.length < 3) return null;
-	const sig = parts.pop()!;
-	const exp = Number(parts.pop());
-	const email = parts.join('.');
-	if (!email || !Number.isFinite(exp) || exp < now) return null;
-	const expect = await hmac(secret, `${email}.${exp}`);
-	// constant-time-ish compare (lengths are fixed hex)
-	if (expect.length !== sig.length) return null;
-	let diff = 0;
-	for (let i = 0; i < expect.length; i++) diff |= expect.charCodeAt(i) ^ sig.charCodeAt(i);
-	return diff === 0 ? email : null;
 }
 
 const json = (data: unknown, status = 200): Response =>
@@ -403,21 +356,11 @@ const STATE_SELECT = `SELECT state FROM states WHERE email = ?1 OR (email = ?2 A
 )) ORDER BY email = ?1 DESC LIMIT 1`;
 
 /**
- * Resolve the signed-in account for /me/state: a lib D1 session first
- * (cookie or Bearer — getSessionUser owns that seam), then, inside the
- * grace window only, a legacy HMAC token. See LEGACY_GRACE_UNTIL_MS.
+ * Resolve the signed-in account for /me/state: a lib D1 session
+ * (cookie or Bearer — getSessionUser owns that seam).
  */
-async function sessionAccount(req: Request, env: Env, now: number): Promise<{ id: string; email: string } | null> {
-	const cfg = authConfig(env);
-	const store = createD1Store(env.DB);
-	const user = await getSessionUser(store, cfg, req).catch(() => null);
-	if (user) return user;
-	if (now < LEGACY_GRACE_UNTIL_MS) {
-		const auth = req.headers.get('Authorization') ?? '';
-		const email = auth.startsWith('Bearer ') ? await readToken(env.AUTH_SECRET, auth.slice(7), now) : null;
-		if (email) return store.findUserByEmail(email); // null when that account is closed
-	}
-	return null;
+async function sessionAccount(req: Request, env: Env): Promise<{ id: string; email: string } | null> {
+	return getSessionUser(createD1Store(env.DB), authConfig(env), req).catch(() => null);
 }
 
 /**
@@ -607,7 +550,7 @@ export async function handleRequest(req: Request, env: Env, now = Date.now(), de
 	if (authRes) return authRes;
 
 	if (path === '/me/state' && (req.method === 'GET' || req.method === 'PUT')) {
-		const user = await sessionAccount(req, env, now);
+		const user = await sessionAccount(req, env);
 		if (!user) return json({ error: 'unauthorized' }, 401);
 		if (req.method === 'GET') {
 			const row = await env.DB.prepare(STATE_SELECT).bind(user.id, user.email).first<{ state: string }>();

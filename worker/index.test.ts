@@ -1,5 +1,6 @@
+import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { handleRequest, makeToken, readToken, LEGACY_GRACE_UNTIL_MS, type Env } from './index';
+import { handleRequest, type Env } from './index';
 import { MockD1 } from './test-mock-d1';
 
 const NOW = 1_800_000_000_000;
@@ -23,11 +24,11 @@ function stubMailer() {
 	};
 }
 
-const mailEnv = (db: MockD1): Env => ({ DB: db, AUTH_SECRET: 'test-secret', RESEND_API_KEY: 'rk_test' });
+const mailEnv = (db: MockD1): Env => ({ DB: db, RESEND_API_KEY: 'rk_test' });
 
 describe('openmovies-api', () => {
 	it('health + 404', async () => {
-		const env: Env = { DB: new MockD1(), AUTH_SECRET: 's' };
+		const env: Env = { DB: new MockD1() };
 		expect((await handleRequest(new Request('https://api.test/health'), env, NOW)).status).toBe(200);
 		expect((await handleRequest(new Request('https://api.test/nope'), env, NOW)).status).toBe(404);
 	});
@@ -39,7 +40,7 @@ describe('openmovies-api', () => {
 	});
 
 	it('request-link without a mail key is an honest 501, and bad emails 400', async () => {
-		const env: Env = { DB: new MockD1(), AUTH_SECRET: 's' };
+		const env: Env = { DB: new MockD1() };
 		expect((await handleRequest(post('/auth/request-link', { email: 'a@b.co' }), env)).status).toBe(501);
 		expect((await handleRequest(post('/auth/request-link', { email: 'nope' }), env)).status).toBe(400);
 	});
@@ -282,29 +283,19 @@ describe('openmovies-api', () => {
 		}
 	});
 
-	it('legacy grace: /me/state accepts a pre-retrofit HMAC token, refuses it once expired, and refuses everything after the grace deadline', async () => {
+	it('/me/state refuses a signed stateless token: only a D1 session signs in', async () => {
 		const db = new MockD1();
-		// Every pre-retrofit account was backfilled with id = email.
 		db.users.set('a@b.co', { id: 'a@b.co', email: 'a@b.co' });
-		const env: Env = { DB: db, AUTH_SECRET: 's' };
-		const realNow = Date.now();
-		const legacy = await makeToken('s', 'a@b.co', realNow);
-		expect((await handleRequest(new Request('https://api.test/me/state', { headers: bearer(legacy) }), env, realNow)).status).toBe(200);
-		// Expired legacy token (minted 31 days ago) -> 401 inside the window too.
-		const stale = await makeToken('s', 'a@b.co', realNow - 31 * 24 * 3600 * 1000);
-		expect((await handleRequest(new Request('https://api.test/me/state', { headers: bearer(stale) }), env, realNow)).status).toBe(401);
-		// A token whose own expiry runs past the deadline still dies AT the deadline.
-		const longLived = await makeToken('s', 'a@b.co', LEGACY_GRACE_UNTIL_MS);
-		expect((await handleRequest(new Request('https://api.test/me/state', { headers: bearer(longLived) }), env, LEGACY_GRACE_UNTIL_MS + 1000)).status).toBe(401);
-		// Tampered legacy token -> 401.
-		expect((await handleRequest(new Request('https://api.test/me/state', { headers: bearer(`${legacy}x`) }), env, realNow)).status).toBe(401);
+		// The format the Worker issued before 2026-11-28, correctly signed and unexpired.
+		const now = Date.UTC(2026, 11, 27);
+		const body = `a@b.co.${now + 24 * 3600 * 1000}`;
+		const token = `${body}.${createHmac('sha256', 's').update(body).digest('hex')}`;
+		const env = { DB: db, AUTH_SECRET: 's' };
+		expect((await handleRequest(new Request('https://api.test/me/state', { headers: bearer(token) }), env, now)).status).toBe(401);
 	});
 
-	it('legacy token helpers: tokens expire; analytics validate actions', async () => {
-		const env: Env = { DB: new MockD1(), AUTH_SECRET: 's' };
-		const t = await makeToken('s', 'a@b.co', NOW);
-		expect(await readToken('s', t, NOW + 1000)).toBe('a@b.co');
-		expect(await readToken('s', t, NOW + 31 * 24 * 3600 * 1000)).toBeNull();
+	it('analytics validate actions', async () => {
+		const env: Env = { DB: new MockD1() };
 		expect((await handleRequest(post('/analytics/event', { action: 'play', titleId: 1 }), env, NOW)).status).toBe(200);
 		expect((await handleRequest(post('/analytics/event', { action: 'hack' }), env, NOW)).status).toBe(400);
 	});

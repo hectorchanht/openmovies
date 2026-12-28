@@ -21,7 +21,7 @@ beforeEach(() => {
 			})
 		})
 	} as unknown as D1Like;
-	env = { DB, AUTH_SECRET: 's', RESEND_API_KEY: 'rk_test' };
+	env = { DB, RESEND_API_KEY: 'rk_test' };
 	globalThis.fetch = (async (_url: string, init: { body: string }) => {
 		mail = (JSON.parse(init.body) as { text: string }).text;
 		return new Response('{}', { status: 200 });

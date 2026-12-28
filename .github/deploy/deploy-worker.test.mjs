@@ -8,12 +8,12 @@ import { client, deploy, liveProblems } from './deploy-worker.mjs'
 
 const BINDINGS = [
   { type: 'd1', name: 'DB', database_id: 'db1' },
-  { type: 'secret_text', name: 'AUTH_SECRET' },
+  { type: 'secret_text', name: 'RESEND_API_KEY' },
   { type: 'plain_text', name: 'MAIL_FROM', text: 'x' }
 ]
 const COLUMNS = [{ table: 'users', column: 'deleted_at', type: 'INTEGER' }]
 
-function fakeCf({ columns = ['id', 'deleted_at'], newBindings = BINDINGS, d1Denied = false } = {}) {
+function fakeCf({ columns = ['id', 'deleted_at'], liveBindings = BINDINGS, newBindings = BINDINGS, d1Denied = false } = {}) {
   const calls = []
   const cf = async (method, path, body) => {
     calls.push({ method, path, body })
@@ -21,7 +21,7 @@ function fakeCf({ columns = ['id', 'deleted_at'], newBindings = BINDINGS, d1Deni
     if (path.includes('/d1/') && d1Denied) throw new Error('POST /d1: HTTP 403 [7403]')
     if (path.includes('/d1/')) return [{ results: body.sql.startsWith('PRAGMA') ? columns.map((name) => ({ name })) : [] }]
     if (path.includes('/versions?')) return { id: 'new' }
-    return { id: path.split('/').pop(), resources: { bindings: path.endsWith('/old') ? BINDINGS : newBindings, script_runtime: { compatibility_date: '2026-06-05' } } }
+    return { id: path.split('/').pop(), resources: { bindings: path.endsWith('/old') ? liveBindings : newBindings, script_runtime: { compatibility_date: '2026-06-05' } } }
   }
   const sql = () => calls.filter((c) => c.path.includes('/d1/')).map((c) => c.body.sql)
   const traffic = () => calls.filter((c) => c.method === 'POST' && c.path.endsWith('/deployments')).map((c) => c.body.versions[0].version_id)
@@ -39,6 +39,12 @@ test('a good deploy inherits every live binding and moves traffic once', async (
   assert.equal(meta.compatibility_date, '2026-06-05')
   assert.deepEqual(f.traffic(), ['new'])
   assert.deepEqual(f.sql(), ['PRAGMA table_info(users)'])
+})
+test('a retired binding is dropped, the rest are inherited', async () => {
+  const f = fakeCf({ liveBindings: [...BINDINGS, { type: 'secret_text', name: 'AUTH_SECRET' }] })
+  assert.equal(await run(f, async () => []), 'new')
+  const meta = JSON.parse(await f.calls.find((c) => c.path.includes('/versions?')).body.get('metadata').text())
+  assert.deepEqual(meta.bindings.map((b) => b.name), BINDINGS.map((b) => b.name))
 })
 test('a missing D1 column is added before the upload', async () => {
   const f = fakeCf({ columns: ['id'] })

@@ -6,7 +6,6 @@ bundle worker/index.ts (esbuild — the worker imports @dawn-studio/auth
 since the 2026-11-28 retrofit, so a bare tsc transpile no longer works)
 -> upload worker module with bindings ->
 attach Workers Custom Domain openmovies-api.dawnstudio.app.
-AUTH_SECRET is generated once and kept in .deploy-secrets.json (0600, gitignored).
 RESEND_API_KEY is minted FRESH on every deploy — a domain-scoped sending key
 for dawnstudio.app from Resend account B (via the `custom.resend` connector),
 following the onespends-worker/tools/deploy-worker.py precedent. The minted
@@ -112,15 +111,6 @@ for table, col, typ in ADD_COLUMNS:
            {"sql": f"ALTER TABLE {table} ADD COLUMN {col} {typ}"})
         print(f"column {table}.{col}: added")
 
-# --- auth secret (generated once, never printed) ---
-if os.path.exists(SECRETS_FILE):
-    auth_secret = json.load(open(SECRETS_FILE))["AUTH_SECRET"]
-else:
-    auth_secret = pysecrets.token_hex(32)
-    with open(SECRETS_FILE, "w") as f: json.dump({"AUTH_SECRET": auth_secret}, f)
-    os.chmod(SECRETS_FILE, 0o600)
-    print("AUTH_SECRET generated + stored 0600")
-
 # --- bundle worker (esbuild: resolves node_modules, incl. @dawn-studio/auth;
 # output stays ONE self-contained module for the single-file upload below) ---
 outdir = "/tmp/openmovies-worker-build"
@@ -157,7 +147,6 @@ if not tmdb_key and os.path.exists(SECRETS_FILE):
 # --- upload worker (multipart: metadata + module) ---
 bindings = [
     {"type": "d1", "name": "DB", "database_id": db_id},
-    {"type": "secret_text", "name": "AUTH_SECRET", "text": auth_secret},
     {"type": "plain_text", "name": "MAIL_FROM", "text": "OpenMovies <login@dawnstudio.app>"},
     {"type": "secret_text", "name": "RESEND_API_KEY", "text": resend_key},
 ]

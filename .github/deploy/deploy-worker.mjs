@@ -8,8 +8,8 @@
 //
 // Order: add missing D1 columns (worker/add-columns.json, additive only) ->
 // upload a version that INHERITS every live binding (no secret passes through
-// CI) -> compare its bindings with the live version -> move traffic -> live
-// check -> on failure move traffic back to the previous version and exit 1.
+// CI) except RETIRED_BINDINGS -> compare its bindings with the live version ->
+// move traffic -> live check -> on failure move traffic back to the previous version and exit 1.
 // A token without D1:Edit skips the column step with a warning, but only while
 // every column is "optional" (the Worker works without it); otherwise it stops.
 // The Worker then adds the columns itself on /health (503 while one is missing).
@@ -24,6 +24,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const SERVICE = 'openmovies-api'
 const ORIGIN = 'https://openmovies-api.dawnstudio.app'
 const CONTROL = { type: 'movie', id: 27205 }
+/** Bindings the Worker no longer reads; a deploy drops them from the live set. */
+const RETIRED_BINDINGS = ['AUTH_SECRET']
 const json = (rel) => JSON.parse(readFileSync(join(ROOT, rel), 'utf8'))
 
 /** Cloudflare API client; throws with Cloudflare's own error text. */
@@ -110,10 +112,11 @@ export async function deploy({ cf, code, sha, columns, takedowns, check = livePr
     log(`D1 column added: ${c.table}.${c.column}`)
   }
 
+  const keep = prev.bindings.filter((b) => !RETIRED_BINDINGS.includes(b.name))
   const form = new FormData()
   form.set('metadata', new Blob([JSON.stringify({
     main_module: 'index.js',
-    bindings: prev.bindings.map((b) => ({ type: 'inherit', name: b.name })),
+    bindings: keep.map((b) => ({ type: 'inherit', name: b.name })),
     compatibility_date: prev.runtime.compatibility_date,
     compatibility_flags: prev.runtime.compatibility_flags ?? [],
     annotations: { 'workers/message': `GitHub ${sha}` }
@@ -121,7 +124,7 @@ export async function deploy({ cf, code, sha, columns, takedowns, check = livePr
   form.set('index.js', new Blob([code], { type: 'application/javascript+module' }), 'index.js')
   const { id } = await cf('POST', `/workers/scripts/${SERVICE}/versions?bindings_inherit=strict`, form)
   const next = await cf('GET', `/workers/scripts/${SERVICE}/versions/${id}`)
-  const want = bindingKeys(prev.bindings), got = bindingKeys(next.resources.bindings ?? [])
+  const want = bindingKeys(keep), got = bindingKeys(next.resources.bindings ?? [])
   if (JSON.stringify(want) !== JSON.stringify(got)) throw new Error(`version ${id} does not carry the live bindings; no traffic moved`)
   log(`version ${id} uploaded, ${got.length} bindings match`)
 

@@ -79,14 +79,14 @@ describe('API Worker refuses to resolve it', () => {
 	it('/resolve answers 451 and caches nothing', async () => {
 		const r = await handleRequest(
 			new Request('https://api.test/resolve?provider=vidfast&type=movie&id=1422041'),
-			{ DB: new MockD1(), AUTH_SECRET: 's' } as never,
+			{ DB: new MockD1() } as never,
 			1_800_000_000_000,
 			{ cache: null }
 		);
 		expect(r.status).toBe(451);
 		const ok = await handleRequest(
 			new Request('https://api.test/resolve?provider=vidfast&type=tv&id=1422041'),
-			{ DB: new MockD1(), AUTH_SECRET: 's' } as never,
+			{ DB: new MockD1() } as never,
 			1_800_000_000_000,
 			{ cache: null }
 		);

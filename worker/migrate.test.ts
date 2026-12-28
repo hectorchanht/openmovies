@@ -20,7 +20,7 @@ beforeEach(() => {
 			})
 		})
 	} as unknown as D1Like;
-	env = { DB, AUTH_SECRET: 's' };
+	env = { DB };
 });
 afterEach(() => sql.close());
 

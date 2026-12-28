@@ -34,7 +34,7 @@ class MockCache implements EdgeCacheLike {
 
 const NOW = 1_800_000_000_000;
 const env = (cache?: MockCache, extra: Partial<Env> = {}): { env: Env; deps: { cache: EdgeCacheLike | null; fetchFn?: typeof fetch } } => ({
-	env: { DB: new MockD1(), AUTH_SECRET: 's', ...extra },
+	env: { DB: new MockD1(), ...extra },
 	deps: { cache: cache ?? null }
 });
 const get = (path: string) => new Request(`https://api.test${path}`);
