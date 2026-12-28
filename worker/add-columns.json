@@ -1,3 +1,4 @@
 [
-	{ "table": "users", "column": "deleted_at", "type": "INTEGER", "optional": true }
+	{ "table": "users", "column": "deleted_at", "type": "INTEGER", "optional": true },
+	{ "table": "sessions", "column": "created_at", "type": "INTEGER", "optional": true }
 ]

@@ -29,6 +29,6 @@
   "license": "PolyForm-Noncommercial-1.0.0",
   "dependencies": {
     "@dawn-studio/astryx-svelte": "^0.2.0",
-    "@dawn-studio/auth": "github:hectorchanht/dawn-auth#3478d53"
+    "@dawn-studio/auth": "github:hectorchanht/dawn-auth#95a949c"
   }
 }

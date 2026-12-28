@@ -22,7 +22,7 @@ export class MockD1 implements D1Like {
 	/** magic_tokens in insertion order — the last live row for an email is its latest intent. */
 	magicTokens: MockMagicToken[] = [];
 	/** sessions keyed by token_hash. */
-	sessions = new Map<string, { user_id: string; expires_at: number }>();
+	sessions = new Map<string, { user_id: string; expires_at: number; created_at: number | null }>();
 	/** rate_limits keyed by bucket key. */
 	rates = new Map<string, { count: number; window_start: number }>();
 	/** states keyed by user id (older rows: by email). */
@@ -65,7 +65,10 @@ export class MockD1 implements D1Like {
 						} else if (sql.startsWith('DELETE FROM magic_tokens')) {
 							db.magicTokens = db.magicTokens.filter((t) => t.token_hash !== v[0]);
 						} else if (sql.startsWith('INSERT INTO sessions')) {
-							db.sessions.set(v[0] as string, { user_id: v[1] as string, expires_at: v[2] as number });
+							db.sessions.set(v[0] as string, { user_id: v[1] as string, expires_at: v[2] as number, created_at: (v[3] as number | undefined) ?? null });
+						} else if (sql.startsWith('UPDATE sessions SET expires_at')) {
+							const s = db.sessions.get(v[2] as string);
+							if (s && s.expires_at < (v[3] as number)) Object.assign(s, { expires_at: v[0], created_at: v[1] });
 						} else if (sql.startsWith('DELETE FROM sessions')) {
 							db.sessions.delete(v[0] as string);
 						} else if (sql.startsWith('INSERT OR REPLACE INTO rate_limits')) {
@@ -105,7 +108,7 @@ export class MockD1 implements D1Like {
 							// Honour the soft-delete filter only when the SQL asks for it, so a
 							// store that forgets `deleted_at IS NULL` fails the closed-account test.
 							if (u?.deleted_at != null && sql.includes('deleted_at IS NULL')) return null as T | null;
-							return (u ? { id: u.id, email: u.email } : null) as T | null;
+							return (u ? { id: u.id, email: u.email, expires_at: s.expires_at, created_at: s.created_at } : null) as T | null;
 						}
 						if (sql.startsWith('SELECT count, window_start FROM rate_limits')) {
 							const r = db.rates.get(v[0] as string);
