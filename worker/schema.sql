@@ -8,8 +8,8 @@
 -- DELETE; @dawn-studio/auth (0.4.0+) skips such rows on sign-in and session
 -- reads. Signing in again opens a new account and renames the old row's email
 -- to 'deleted:<id>:<email>'.
--- Existing DBs gain the column via scripts/deploy-api.py (idempotent ADD
--- COLUMN, guarded by PRAGMA table_info — SQLite has no ADD COLUMN IF NOT EXISTS).
+-- Existing DBs gain the column from worker/add-columns.json: the Worker adds it on
+-- GET /health, which every deploy calls (scripts/deploy-api.py does the same).
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
   email TEXT NOT NULL UNIQUE,

@@ -17,7 +17,7 @@
  *   GET  /resolve?provider&type&id&season&episode -> embed/download URLs (edge-cached 6h)
  *   GET  /providers/health   -> provider probe round (cached 5m, failures 2m negative)
  *   GET  /tmdb/:type/:id     -> TMDB metadata proxy (cached 24h, failures 2m negative; needs TMDB_API_KEY)
- *   GET  /health
+ *   GET  /health                           -> adds missing D1 columns (add-columns.json), then reports them; 503 when one is missing
  *
  * Auth is the Dawn standard (@dawn-studio/auth) since 2026-11-28 — never
  * hand-rolled. The pre-retrofit hand-rolled code flow (POST
@@ -29,6 +29,7 @@
  * aggregates for product analysis only and are never sold.
  */
 import { isTakenDown } from '../src/lib/takedown';
+import addColumns from './add-columns.json';
 import {
 	defineAuth,
 	createD1Store,
@@ -500,13 +501,38 @@ async function handleAuth(req: Request, env: Env, path: string): Promise<Respons
 	return null;
 }
 
+/**
+ * Add the columns of add-columns.json that this database lacks, and say which
+ * exist. It runs on /health, which every deploy's live check calls: the CI token
+ * has no D1 permission, this Worker's own binding does. Additive and idempotent.
+ */
+async function ensureColumns(db: D1Like): Promise<Record<string, boolean>> {
+	const out: Record<string, boolean> = {};
+	for (const { table, column, type } of addColumns) {
+		const probe = () => db.prepare(`SELECT ${column} FROM ${table} LIMIT 1`).bind().first().then(() => true);
+		out[`${table}.${column}`] = await probe()
+			.catch(async (e) => {
+				if (!/no such column/i.test(String(e))) throw e;
+				// A parallel request may add it first; the second probe decides.
+				await db.prepare(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`).bind().run().catch(() => {});
+				return probe();
+			})
+			.catch((e) => { console.error(`column ${table}.${column}:`, e); return false; });
+	}
+	return out;
+}
+
 export async function handleRequest(req: Request, env: Env, now = Date.now(), deps: WorkerDeps = {}): Promise<Response> {
 	const url = new URL(req.url);
 	const path = url.pathname;
 	const cache: EdgeCacheLike | null = deps.cache !== undefined ? deps.cache : edgeCache();
 	const doFetch: typeof fetch = deps.fetchFn ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
 
-	if (req.method === 'GET' && path === '/health') return json({ ok: true, service: 'openmovies-api' });
+	if (req.method === 'GET' && path === '/health') {
+		const columns = await ensureColumns(env.DB);
+		const ok = Object.values(columns).every(Boolean);
+		return json({ ok, service: 'openmovies-api', columns }, ok ? 200 : 503);
+	}
 
 	/* Resolver: provider + TMDB id -> embed/download URLs, edge-cached (6h).
 	 * The payload is a pure function of anonymous params, so the whole PoP

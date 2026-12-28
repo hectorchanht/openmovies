@@ -12,6 +12,7 @@
 // check -> on failure move traffic back to the previous version and exit 1.
 // A token without D1:Edit skips the column step with a warning, but only while
 // every column is "optional" (the Worker works without it); otherwise it stops.
+// The Worker then adds the columns itself on /health (503 while one is missing).
 // New tables, bindings or secrets still go through scripts/deploy-api.py.
 // Env: CLOUDFLARE_API_TOKEN (Workers Scripts:Edit; D1:Edit to add columns), CLOUDFLARE_ACCOUNT_ID.
 import { execFileSync } from 'node:child_process'
@@ -71,7 +72,7 @@ export async function missingColumns(cf, live, columns) {
 export async function columnsOrSkip(cf, live, columns, log = console.log) {
   try { return await missingColumns(cf, live, columns) } catch (e) {
     if (!/HTTP 403/.test(e.message) || !columns.every((c) => c.optional)) throw e
-    log(`::warning::API Worker: the token has no D1:Edit permission, so ${columns.map((c) => `${c.table}.${c.column}`).join(', ')} was not checked or added (optional; scripts/deploy-api.py adds it).`)
+    log(`::warning::API Worker: the token has no D1:Edit permission, so ${columns.map((c) => `${c.table}.${c.column}`).join(', ')} was not checked here; the Worker adds it itself on /health, which the live check requires to be 200.`)
     return { missing: [] }
   }
 }
