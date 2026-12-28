@@ -287,17 +287,17 @@ describe('openmovies-api', () => {
 		// Every pre-retrofit account was backfilled with id = email.
 		db.users.set('a@b.co', { id: 'a@b.co', email: 'a@b.co' });
 		const env: Env = { DB: db, AUTH_SECRET: 's' };
-		const realNow = Date.now();
-		const legacy = await makeToken('s', 'a@b.co', realNow);
-		expect((await handleRequest(new Request('https://api.test/me/state', { headers: bearer(legacy) }), env, realNow)).status).toBe(200);
+		const inGrace = LEGACY_GRACE_UNTIL_MS - 24 * 3600 * 1000; // fixed: the real clock is past the deadline
+		const legacy = await makeToken('s', 'a@b.co', inGrace);
+		expect((await handleRequest(new Request('https://api.test/me/state', { headers: bearer(legacy) }), env, inGrace)).status).toBe(200);
 		// Expired legacy token (minted 31 days ago) -> 401 inside the window too.
-		const stale = await makeToken('s', 'a@b.co', realNow - 31 * 24 * 3600 * 1000);
-		expect((await handleRequest(new Request('https://api.test/me/state', { headers: bearer(stale) }), env, realNow)).status).toBe(401);
+		const stale = await makeToken('s', 'a@b.co', inGrace - 31 * 24 * 3600 * 1000);
+		expect((await handleRequest(new Request('https://api.test/me/state', { headers: bearer(stale) }), env, inGrace)).status).toBe(401);
 		// A token whose own expiry runs past the deadline still dies AT the deadline.
 		const longLived = await makeToken('s', 'a@b.co', LEGACY_GRACE_UNTIL_MS);
 		expect((await handleRequest(new Request('https://api.test/me/state', { headers: bearer(longLived) }), env, LEGACY_GRACE_UNTIL_MS + 1000)).status).toBe(401);
 		// Tampered legacy token -> 401.
-		expect((await handleRequest(new Request('https://api.test/me/state', { headers: bearer(`${legacy}x`) }), env, realNow)).status).toBe(401);
+		expect((await handleRequest(new Request('https://api.test/me/state', { headers: bearer(`${legacy}x`) }), env, inGrace)).status).toBe(401);
 	});
 
 	it('legacy token helpers: tokens expire; analytics validate actions', async () => {
