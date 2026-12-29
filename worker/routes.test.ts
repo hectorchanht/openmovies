@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import worker, { handleRequest, makeToken, type EdgeCacheLike, type Env } from './index';
+import worker, { handleRequest, type EdgeCacheLike, type Env } from './index';
 import { MockD1 } from './test-mock-d1';
 
 /** Worker edges the auth and cache suites skip: CORS, /me/state limits, analytics rows, bad bodies. */
 const NOW = Date.UTC(2026, 11, 1);
 const setup = (extra: Partial<Env> = {}) => {
 	const db = new MockD1();
-	return { db, env: { DB: db, AUTH_SECRET: 's', ...extra } as Env };
+	return { db, env: { DB: db, ...extra } as Env };
 };
 const req = (path: string, method = 'GET', body?: string, headers: Record<string, string> = {}) =>
 	new Request(`https://api.test${path}`, { method, body, headers: { 'Content-Type': 'application/json', ...headers } });
@@ -27,7 +27,8 @@ describe('CORS (default export)', () => {
 	it('real answers, errors included, carry the headers and keep status and body', async () => {
 		const ok = await worker.fetch(req('/health'), setup().env);
 		expect(ok.headers.get('Access-Control-Allow-Origin')).toBe(ORIGIN);
-		expect(await ok.json()).toEqual({ ok: true, service: 'openmovies-api' });
+		expect(ok.status).toBe(200);
+		expect(await ok.json()).toMatchObject({ ok: true, service: 'openmovies-api' });
 		const denied = await worker.fetch(req('/me/state'), setup().env);
 		expect(denied.status).toBe(401);
 		expect(denied.headers.get('Access-Control-Allow-Origin')).toBe(ORIGIN);
@@ -35,13 +36,13 @@ describe('CORS (default export)', () => {
 });
 
 describe('/me/state', () => {
-	/** A real D1 session row, so these tests outlive the legacy-token grace path. */
+	/** A real D1 session row: the only kind of session the Worker accepts. */
 	const signedIn = async (db: MockD1, email: string) => {
 		const token = email.length.toString(16).padStart(64, 'a');
 		const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`session:${token}`));
 		const hash = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 		db.users.set(email, { id: `id-${email}`, email });
-		db.sessions.set(hash, { user_id: `id-${email}`, expires_at: Date.now() + 3_600_000 });
+		db.sessions.set(hash, { user_id: `id-${email}`, expires_at: Date.now() + 3_600_000, created_at: Date.now() });
 		return { Authorization: `Bearer ${token}` };
 	};
 
@@ -60,10 +61,12 @@ describe('/me/state', () => {
 		expect(db.states.size).toBe(0);
 	});
 
-	it('a legacy token signed with another secret is refused', async () => {
-		const forged = await makeToken('wrong-secret', 'a@b.co', NOW);
-		const res = await handleRequest(req('/me/state', 'GET', undefined, { Authorization: `Bearer ${forged}` }), setup().env, NOW);
-		expect(res.status).toBe(401);
+	it('a token without a session row, or past its expiry, is refused', async () => {
+		const { db, env } = setup();
+		const a = await signedIn(db, 'a@b.co');
+		for (const s of db.sessions.values()) s.expires_at = Date.now() - 1;
+		for (const h of [a, { Authorization: `Bearer ${'f'.repeat(64)}` }, { Authorization: 'Bearer a@b.co.1.sig' }])
+			expect((await handleRequest(req('/me/state', 'GET', undefined, h), env)).status).toBe(401);
 	});
 
 	it.each(['{}', '{"state":null}', '{"state":"x"}', 'not json'])('refuses %s and keeps the old state', async (body) => {
@@ -71,7 +74,7 @@ describe('/me/state', () => {
 		const a = await signedIn(db, 'a@b.co');
 		await handleRequest(req('/me/state', 'PUT', '{"state":{"liked":[1]}}', a), env);
 		expect((await handleRequest(req('/me/state', 'PUT', body, a), env)).status).toBe(400);
-		expect(db.states.get('a@b.co')).toBe('{"liked":[1]}');
+		expect(db.states.get('id-a@b.co')).toBe('{"liked":[1]}');
 	});
 
 	it('refuses a state over 200,000 characters (413)', async () => {
