@@ -93,7 +93,7 @@
 	<Player {title} {season} {episode} onFirstPlay={dismissFlight} />
 	{#if flight}
 		<div
-			class="flight on-art"
+			class="flight"
 			style={flightFull
 				? 'left:0;top:0;width:100vw;height:100dvh;border-radius:0;'
 				: `left:${flight.rect.x}px;top:${flight.rect.y}px;width:${flight.rect.w}px;height:${flight.rect.h}px;border-radius:12px;`}
@@ -102,7 +102,7 @@
 			aria-hidden="true"
 		>
 			{#if flight.poster}<img src={flight.poster} alt="" />{/if}
-			<span class="fname">{flight.name}</span>
+			<span class="fname on-art">{flight.name}</span>
 			<span class="fbar"><span></span></span>
 		</div>
 	{/if}
