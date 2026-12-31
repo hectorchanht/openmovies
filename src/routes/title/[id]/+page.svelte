@@ -46,7 +46,7 @@
 	<p class="muted">That title is not in the catalogue. <a href="/browse" style="text-decoration:underline">Browse everything →</a></p>
 {:else if title}
 	<section class="head" style={`background:${title.art}`}>
-		<div class="head-in">
+		<div class="head-in on-art">
 			<Badge variant="orange">{title.type === 'tv' ? `TV · ${title.seasons ?? 1} season${(title.seasons ?? 1) > 1 ? 's' : ''}` : `Movie · ${title.runtimeMin ?? '—'} min`}</Badge>
 			<h1>{title.name}</h1>
 			<p class="muted">{title.year} · ★ {title.rating.toFixed(1)} · {title.genres.join(' · ')}</p>
@@ -86,7 +86,7 @@
 
 <style>
 	.head { border-radius: 18px; margin-top: 18px; border: 1px solid var(--line); overflow: hidden; }
-	.head-in { padding: 26px 22px; max-width: 680px; background: rgba(5, 6, 12, 0.5); }
+	.head-in { padding: 26px 22px; max-width: 680px; background: var(--scrim); }
 	h1 { font-size: clamp(26px, 5vw, 40px); margin: 10px 0 6px; letter-spacing: -0.02em; }
 	.ov { line-height: 1.55; }
 	.btns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; align-items: center; }

@@ -63,7 +63,7 @@
 
 {#if featured}
 	<section class="hero" style={`background:${featured.art}`}>
-		<div class="hero-in">
+		<div class="hero-in on-art">
 			<Badge variant="orange">Featured · {featured.type === 'tv' ? 'TV Show' : 'Movie'}</Badge>
 			<h1>{featured.name}</h1>
 			<p>{featured.overview}</p>
@@ -110,7 +110,7 @@
 
 <style>
 	.hero { border-radius: 18px; margin-top: 18px; border: 1px solid var(--line); overflow: hidden; }
-	.hero-in { padding: 28px 22px; max-width: 640px; background: rgba(5, 6, 12, 0.45); }
+	.hero-in { padding: 28px 22px; max-width: 640px; background: var(--scrim); }
 	.hero h1 { font-size: clamp(28px, 6vw, 46px); margin: 10px 0 8px; letter-spacing: -0.02em; }
 	.hero p { line-height: 1.5; }
 	.hero-btns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }

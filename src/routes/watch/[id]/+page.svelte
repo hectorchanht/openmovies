@@ -93,7 +93,7 @@
 	<Player {title} {season} {episode} onFirstPlay={dismissFlight} />
 	{#if flight}
 		<div
-			class="flight"
+			class="flight on-art"
 			style={flightFull
 				? 'left:0;top:0;width:100vw;height:100dvh;border-radius:0;'
 				: `left:${flight.rect.x}px;top:${flight.rect.y}px;width:${flight.rect.w}px;height:${flight.rect.h}px;border-radius:12px;`}

@@ -307,7 +307,7 @@
 
 {#if unreleased}
 	<div class="player">
-		<div class="stage" style={`background:${title.art}`}>
+		<div class="stage on-art" style={`background:${title.art}`}>
 			{#if title.backdropPath}
 				<img class="backdrop" src={`https://image.tmdb.org/t/p/w500${title.backdropPath}`} alt="" aria-hidden="true" />
 			{/if}
@@ -326,7 +326,7 @@
 {:else}
 <div class="player">
 	{#if providerId === 'demo'}
-		<div class="stage" style={`background:${title.art}`}>
+		<div class="stage on-art" style={`background:${title.art}`}>
 			<p class="stagename">{title.name}</p>
 			<p class="muted small">Demo player — simulated playback so resume, Continue Watching and achievements work end-to-end without any third-party server.</p>
 			<button class="btn primary big" onclick={() => (playing = !playing)}>{playing ? 'Pause' : pos > 5 ? `Resume from ${fmt(pos)}` : 'Play'}</button>
@@ -353,7 +353,7 @@
 			<iframe bind:this={frame} title={`Player — ${title.name}`} src={src} onload={onFrameLoad} sandbox={embedUnsandboxed ? undefined : 'allow-scripts allow-same-origin allow-presentation'} allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="origin"></iframe>
 		{/key}
 	{:else}
-		<div class="stage"><p class="muted small">Loading server…</p></div>
+		<div class="stage on-art"><p class="muted small">Loading server…</p></div>
 	{/if}
 </div>
 
@@ -404,13 +404,14 @@
 <style>
 	.player { position: relative; aspect-ratio: 16/9; background: #000; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); }
 	.player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-	.stage { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 20px; text-align: center; }
+	.stage { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 20px; text-align: center; isolation: isolate; }
+	.stage::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--scrim); }
 	.stagename { font-size: 22px; font-weight: 800; margin: 0; }
-	.backdrop { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.45; }
+	.backdrop { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.45; z-index: -2; }
 	.stage > :not(.backdrop) { position: relative; }
 	.unreleased-badge { font-weight: 700; padding: 8px 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); margin: 0; }
 	.overview { max-width: 560px; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-	.failover { color: var(--accent); }
+	.failover { color: var(--accent-soft); }
 	.big { font-size: 16px; padding: 12px 26px; }
 	.seek { width: min(520px, 90%); accent-color: var(--accent); }
 	.controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-top: 12px; }

@@ -1,0 +1,51 @@
+/*
+ * The one owner of OpenMovies' colour values, dark first (Dawn canon conv-742).
+ * src/hooks.server.ts inlines this file into the shell <head>, so the first
+ * paint, src/app.css and src/astryx-scope.css (which maps the Astryx tokens
+ * onto these) all read the same values. Contrast is pinned by
+ * src/lib/theme.test.ts.
+ *
+ * .on-art marks text that sits on artwork or video: it keeps the dark values
+ * in both themes, because the picture under it does not change.
+ */
+:root, .on-art {
+	color-scheme: dark;
+	--bg: #0b0e17;
+	--bar: rgba(11, 14, 23, 0.96);
+	--surface: #131827;
+	--surface-2: #1a2138;
+	--line: #262f4d;
+	--line-strong: #3a4670;
+	--text: #f2f4fa;
+	--muted: #9aa5c4;
+	--disabled: #5d688a;
+	--accent: #e8590c;
+	--on-accent: #0b0e17;
+	--accent-soft: #ff8a4c;
+	--accent-tint: #3a2317;
+	--good: #2fbf71;
+	--on-good: #0b0e17;
+	--bad: #f0686c;
+	--on-bad: #0b0e17;
+	--scrim: rgba(5, 6, 12, 0.76);
+}
+:root[data-theme='light'] {
+	color-scheme: light;
+	--bg: #f5efe2;
+	--bar: rgba(245, 239, 226, 0.96);
+	--surface: #fbf8f1;
+	--surface-2: #ece4d3;
+	--line: #d9cfba;
+	--line-strong: #a89c82;
+	--text: #1a2033;
+	--muted: #535b73;
+	--disabled: #8a8778;
+	--accent: #e8590c;
+	--on-accent: #0b0e17;
+	--accent-soft: #a63c04;
+	--accent-tint: #fbe3d2;
+	--good: #1b7443;
+	--on-good: #fbf8f1;
+	--bad: #b9252b;
+	--on-bad: #fbf8f1;
+}

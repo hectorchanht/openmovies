@@ -6,9 +6,17 @@
 	import Nav from '$lib/components/Nav.svelte';
 	import { store } from '$lib/store.svelte';
 	import { onMount } from 'svelte';
+	import { applyTheme, readTheme } from '@dawn-studio/theme';
+	import { THEME } from '$lib/theme';
 	import { goto } from '$app/navigation';
 	import { shouldEnterTv, TV_OPTOUT_KEY } from '$lib/tv-nav';
 	let { children } = $props();
+	// The head script has already put the saved choice on <html>.
+	let theme = $state(readTheme(THEME));
+	function setTheme(next: string) {
+		applyTheme(next, THEME);
+		theme = next;
+	}
 	onMount(() => {
 		// Hydrated: replace the static shell from app.html (h1/description/
 		// loading state served before JS) so it never duplicates the app.
@@ -33,8 +41,8 @@
 	});
 </script>
 
-<Theme mode="dark">
-	<Nav />
+<Theme mode={theme === 'light' ? 'light' : 'dark'}>
+	<Nav {theme} onTheme={setTheme} />
 	<main class="wrap">
 		{@render children()}
 		<footer class="foot">

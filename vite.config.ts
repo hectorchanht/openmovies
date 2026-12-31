@@ -11,6 +11,8 @@ export default defineConfig({
 	envPrefix: ['VITE_', 'PUBLIC_'],
 	test: {
 		include: ['src/**/*.{test,spec}.ts', 'worker/**/*.{test,spec}.ts'],
-		environment: 'node'
+		environment: 'node',
+		// vitest replaces CSS imports with '' by default; src/lib/theme.ts reads its colours from this file
+		css: { include: [/tokens\.css/] }
 	}
 });

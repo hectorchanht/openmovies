@@ -40,6 +40,7 @@ Env（build-time）：`PUBLIC_TMDB_API_KEY`、`PUBLIC_OPENSUBTITLES_API_KEY`
 - `src/lib/tmdb.ts`：TMDB adapter + demo fallback
 - `src/lib/providers.ts`：播放 provider registry（在此更換 providers）
 - `src/lib/resolve.ts`：client resolver memo（session + localStorage，6h）
+- `src/tokens.css`：深色與淺色 theme 之全部顏色（唯一一份；`src/hooks.server.ts` 內嵌至 `<head>`，首次開啟為深色，已儲存的選擇優先）
 - `src/lib/personal.ts`：已看／喜歡／續播／待看清單邏輯（pure，已有 tests）
 - `worker/`：驗證碼 + 按用戶 sync + 匿名 analytics API（D1）
 

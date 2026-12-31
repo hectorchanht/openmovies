@@ -34,7 +34,7 @@
      detail page, no manual Play step. Details stay one tap away from
      the watch page's Details button. -->
 <a class="card" href={`/watch/${title.id}?type=${title.type}`} onclick={onTap}>
-	<div class="poster" style={`background:${title.art}`}>
+	<div class="poster on-art" style={`background:${title.art}`}>
 		{#if poster}<img src={poster} alt="" loading="lazy" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.display = 'none')} />{/if}
 		<span class="ptitle">{title.name}</span>
 		<span class="badge">{title.type === 'tv' ? 'TV' : 'Movie'}</span>
@@ -53,7 +53,7 @@
 		display: flex; align-items: flex-end; padding: 10px; border: 1px solid var(--line);
 	}
 	.poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-	.ptitle { position: relative; font-weight: 800; font-size: 15px; line-height: 1.15; text-shadow: 0 1px 8px rgba(0,0,0,0.6); }
+	.ptitle { position: relative; width: calc(100% + 20px); margin: 0 -10px -10px; padding: 28px 10px 10px; background: linear-gradient(transparent, var(--scrim) 28px); font-weight: 800; font-size: 15px; line-height: 1.15; text-shadow: 0 1px 8px rgba(0,0,0,0.6); }
 	.badge { position: absolute; top: 8px; left: 8px; font-size: 10px; font-weight: 800; letter-spacing: 0.05em; background: rgba(0,0,0,0.55); padding: 3px 7px; border-radius: 6px; }
 	.bar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255,255,255,0.25); }
 	.bar span { display: block; height: 100%; background: var(--accent); }

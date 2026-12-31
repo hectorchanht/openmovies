@@ -40,6 +40,7 @@ does not contain it — deploy through the script, never by hand.
 - `src/lib/tmdb.ts` — TMDB adapter + demo fallback
 - `src/lib/providers.ts` — playback provider registry (swap providers here)
 - `src/lib/resolve.ts` — client resolver memo (session + localStorage, 6h)
+- `src/tokens.css` — every colour of the dark and light themes (the only copy; `src/hooks.server.ts` inlines it into `<head>`; first open is dark, a saved choice wins)
 - `src/lib/personal.ts` — watched/liked/resume/watchlist logic (pure, tested)
 - `worker/` — auth codes + per-user sync + anonymous analytics API (D1)
 

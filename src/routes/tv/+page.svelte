@@ -151,7 +151,7 @@
 
 <svelte:window onkeydown={onKey} />
 
-<div class="tv" bind:this={root} onfocusin={onFocusIn} data-testid="tv-root" role="presentation">
+<div class="tv on-art" bind:this={root} onfocusin={onFocusIn} data-testid="tv-root" role="presentation">
 	<header class="tv-top">
 		<h1 class="tv-brand">Open<span>Movies</span> TV</h1>
 		<form
@@ -233,6 +233,7 @@
 		overflow-x: hidden;
 		box-sizing: border-box;
 		padding: 5vh 5vw;
+		color-scheme: dark;
 		background: #0b0b0f;
 		color: #f5f5f7;
 		font-size: calc(var(--u) * 2.6);
@@ -289,6 +290,7 @@
 		border-radius: calc(var(--u) * 2);
 		min-height: calc(var(--u) * 20);
 		background-size: cover;
+		box-shadow: inset 0 0 0 100vmax var(--scrim); /* over the art, under the text */
 	}
 	.tv-hero-kicker {
 		margin: 0;

@@ -26,14 +26,16 @@
 		<link rel="preconnect" href="https://image.tmdb.org" />
 		<title>OpenMovies — Free Movies & TV, No Ads</title>
 		<!-- Static shell styles: inline so first paint is never a blank/white
-		     page before the JS bundle (and its CSS) arrives. Colours mirror
-		     src/app.css (--bg/--text/--muted/--accent). -->
+		     page before the JS bundle (and its CSS) arrives. The next line becomes
+		     src/tokens.css plus the saved-theme script (src/hooks.server.ts). -->
+		%openmovies.theme%
 		<style>
-			#static-shell { box-sizing: border-box; max-width: 720px; margin: 0 auto; padding: 64px 20px; background: #0b0e17; color: #f2f4fa; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+			html { background: var(--bg); }
+			#static-shell { box-sizing: border-box; max-width: 720px; margin: 0 auto; padding: 64px 20px; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
 			#static-shell h1 { font-size: clamp(28px, 6vw, 44px); line-height: 1.15; margin: 0 0 16px; overflow-wrap: break-word; }
-			#static-shell p { color: #9aa5c4; font-size: 17px; line-height: 1.55; margin: 0 0 24px; }
-			#static-shell .shell-loading { display: flex; align-items: center; gap: 12px; color: #9aa5c4; font-size: 15px; }
-			#static-shell .shell-spinner { box-sizing: border-box; width: 20px; height: 20px; flex: none; border-radius: 50%; border: 3px solid #262f4d; border-top-color: #e8590c; animation: shell-spin 0.9s linear infinite; }
+			#static-shell p { color: var(--muted); font-size: 17px; line-height: 1.55; margin: 0 0 24px; }
+			#static-shell .shell-loading { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 15px; }
+			#static-shell .shell-spinner { box-sizing: border-box; width: 20px; height: 20px; flex: none; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--accent); animation: shell-spin 0.9s linear infinite; }
 			@keyframes shell-spin { to { transform: rotate(360deg); } }
 			@media (prefers-reduced-motion: reduce) { #static-shell .shell-spinner { animation: none; } }
 		</style>
@@ -55,7 +57,7 @@
 				</div>
 			</main>
 			<noscript>
-				<p style="box-sizing: border-box; max-width: 720px; margin: 0 auto; padding: 0 20px 64px; background: #0b0e17; color: #9aa5c4; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; line-height: 1.55;">OpenMovies needs JavaScript to browse and play movies and TV shows. Please enable JavaScript, then reload this page.</p>
+				<p style="box-sizing: border-box; max-width: 720px; margin: 0 auto; padding: 0 20px 64px; background: var(--bg); color: var(--muted); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; line-height: 1.55;">OpenMovies needs JavaScript to browse and play movies and TV shows. Please enable JavaScript, then reload this page.</p>
 			</noscript>
 			%sveltekit.body%
 		</div>

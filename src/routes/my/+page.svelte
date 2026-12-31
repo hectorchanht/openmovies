@@ -59,6 +59,6 @@
 <style>
 	h1 { letter-spacing: -0.02em; }
 	.ach { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-	.ach :global(.ax-card.ach-card) { display: grid; gap: 6px; opacity: 0.55; }
-	.ach :global(.ax-card.ach-card.earned) { opacity: 1; border-color: var(--accent); }
+	.ach :global(.ax-card.ach-card) { display: grid; gap: 6px; border-style: dashed; color: var(--muted); }
+	.ach :global(.ax-card.ach-card.earned) { border: 1px solid var(--accent); color: var(--text); }
 </style>
