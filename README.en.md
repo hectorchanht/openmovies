@@ -32,8 +32,10 @@ Env (build-time): `PUBLIC_TMDB_API_KEY`, `PUBLIC_OPENSUBTITLES_API_KEY`
 (optional), and `PUBLIC_API_BASE` — the openmovies-api Worker origin
 (see `worker/`). `PUBLIC_API_BASE` has NO code default: a bundle built
 without it runs API-less (no email sign-in, no Worker resolver cache).
-`scripts/deploy-web.py` always sets it and aborts if the built bundle
-does not contain it — deploy through the script, never by hand.
+`.github/workflows/deploy.yml` sets it and takes `PUBLIC_TMDB_API_KEY` from
+the repo secret of that name; `.github/deploy/bundle-check.mjs` fails the run
+when either is missing from the built bundle (`scripts/deploy-web.py` has the
+same check). Never deploy a build by hand.
 
 ## Layout
 

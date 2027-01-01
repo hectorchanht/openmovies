@@ -41,13 +41,19 @@ jobs:
       - run: npm ci
       - name: Tests (gate)
         run: npm test
-      - run: npm run build
+      - name: Build (fails when the API address or the film key is not in the bundle)
+        env:
+          PUBLIC_API_BASE: https://openmovies-api.dawnstudio.app
+          PUBLIC_TMDB_API_KEY: ${{ secrets.PUBLIC_TMDB_API_KEY }}
+        run: |
+          npm run build
+          node .github/deploy/bundle-check.mjs "$OUT"
       - name: Dawn Offline (sw.js lists every file the site opens with when there is no network)
         run: |
           curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/dawn-publish.mjs" https://raw.githubusercontent.com/hectorchanht/dawn-studio/main/lib/dawn-publish/v1/dawn-publish.mjs
           node "$RUNNER_TEMP/dawn-publish.mjs" offline "$OUT" --also=/browse,/gateway,/my,/privacy,/signin,/tv
       - name: Live-check seam test
-        run: node --test .github/deploy/live-check.test.mjs .github/deploy/deploy-worker.test.mjs
+        run: node --test .github/deploy/live-check.test.mjs .github/deploy/deploy-worker.test.mjs .github/deploy/bundle-check.test.mjs
       - name: API Worker access (read-only)
         if: env.PROD != 'true' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
         run: node .github/deploy/deploy-worker.mjs --check

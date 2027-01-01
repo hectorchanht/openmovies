@@ -32,8 +32,10 @@ Env（build-time）：`PUBLIC_TMDB_API_KEY`、`PUBLIC_OPENSUBTITLES_API_KEY`
 （選填），以及 `PUBLIC_API_BASE`，即 openmovies-api Worker 的 origin
 （見 `worker/`）。`PUBLIC_API_BASE` 在程式碼中**沒有**預設值：build 時若沒有
 設定，bundle 便會在沒有 API 的狀態下運行（沒有電郵登入，沒有 Worker resolver cache）。
-`scripts/deploy-web.py` 必定會設定它，並在建置好的 bundle
-不含該值時中止；請透過此 script deploy，切勿人手處理。
+`.github/workflows/deploy.yml` 會設定它，並由同名 repo secret 讀取
+`PUBLIC_TMDB_API_KEY`；若建置好的 bundle 欠缺任何一項，
+`.github/deploy/bundle-check.mjs` 便令該次 run 失敗（`scripts/deploy-web.py`
+有相同檢查）。切勿人手 deploy。
 
 ## 結構
 
