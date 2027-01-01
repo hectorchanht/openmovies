@@ -580,7 +580,9 @@ export async function handleRequest(req: Request, env: Env, now = Date.now(), de
 }
 
 const CORS = {
-	'Access-Control-Allow-Origin': 'https://openmovies.dawnstudio.app',
+	'Access-Control-Allow-Origin': WEB_ORIGIN,
+	// DawnAuthClient sends credentials: 'include'; browsers refuse the answer without this.
+	'Access-Control-Allow-Credentials': 'true',
 	'Access-Control-Allow-Headers': 'Content-Type, Authorization',
 	'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS'
 };
@@ -590,9 +592,7 @@ export default {
 		if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
 		return handleRequest(req, env).then((res) => {
 			const h = new Headers(res.headers);
-			h.set('Access-Control-Allow-Origin', 'https://openmovies.dawnstudio.app');
-			h.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-			h.set('Access-Control-Allow-Methods', 'GET, POST, PUT, OPTIONS');
+			for (const [name, value] of Object.entries(CORS)) h.set(name, value);
 			return new Response(res.body, { status: res.status, headers: h });
 		});
 	}

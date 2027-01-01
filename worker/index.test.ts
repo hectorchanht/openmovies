@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { handleRequest, type Env } from './index';
+import worker, { handleRequest, type Env } from './index';
 import { MockD1 } from './test-mock-d1';
 
 const NOW = 1_800_000_000_000;
@@ -27,6 +27,18 @@ function stubMailer() {
 const mailEnv = (db: MockD1): Env => ({ DB: db, RESEND_API_KEY: 'rk_test' });
 
 describe('openmovies-api', () => {
+	// DawnAuthClient sends credentials: 'include'; a browser then drops every
+	// answer, preflight included, that lacks Allow-Credentials or names '*'.
+	it('lets the site call it with credentials, preflight and answer alike', async () => {
+		const env = { DB: new MockD1() } as Env;
+		const preflight = await worker.fetch(new Request('https://api.test/api/auth/magic-link', { method: 'OPTIONS' }), env);
+		const answer = await worker.fetch(new Request('https://api.test/api/auth/config'), env);
+		for (const r of [preflight, answer]) {
+			expect(r.headers.get('Access-Control-Allow-Credentials')).toBe('true');
+			expect(r.headers.get('Access-Control-Allow-Origin')).toBe('https://openmovies.dawnstudio.app');
+		}
+	});
+
 	it('health + 404', async () => {
 		const env: Env = { DB: new MockD1() };
 		expect((await handleRequest(new Request('https://api.test/health'), env, NOW)).status).toBe(200);
