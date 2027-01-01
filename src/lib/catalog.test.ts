@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { checkDomain, normalizeHost } from './checker';
 import { filterTitles, genreMapFromList, mapTmdb, TmdbCatalog } from './tmdb';
@@ -37,6 +38,14 @@ describe('TMDB adapter', () => {
 		expect(r.titles[0]).toMatchObject({ id: 1, name: 'X', year: 2020, rating: 7.3 });
 		const bad = new TmdbCatalog('k', (async () => new Response('', { status: 500 })) as typeof fetch);
 		expect((await bad.trending()).source).toBe('demo');
+	});
+	it('offline: the built-in list is shown as such, never as a missing API key', async () => {
+		const c = new TmdbCatalog('k', (async () => { throw new TypeError('offline'); }) as typeof fetch);
+		const r = await c.trending();
+		expect([r.source, c.live, r.titles.length]).toEqual(['demo', true, DEMO_TITLES.length]);
+		const page = readFileSync('src/routes/+page.svelte', 'utf8'), layout = readFileSync('src/routes/+layout.svelte', 'utf8');
+		expect(page).toMatch(/source === 'demo' && catalog\.live\}[^\n]*did not load/);
+		expect(layout).toMatch(/online\.current === false\}\s*<p class="offline" role="status">You are offline/);
 	});
 	it('mapTmdb handles tv naming and genre objects', () => {
 		const t = mapTmdb({ id: 9, name: 'Show', first_air_date: '2021-01-01', vote_average: 8, genres: [{ name: 'Drama' }] }, 'tv');

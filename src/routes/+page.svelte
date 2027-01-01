@@ -83,7 +83,8 @@
 	<div class="grow"><TextInput label="Search" isLabelHidden placeholder="Search movies & TV shows…" bind:value={query} /></div>
 	<Button variant="primary" type="submit">Search</Button>
 </form>
-{#if source === 'demo'}<p class="small muted">Showing the demo catalogue — live TMDB data appears here once a TMDB API key is configured. Playback, resume and your lists already work.</p>{/if}
+{#if source === 'demo' && catalog.live}<p class="small muted">The live film list did not load, so this is a small built-in list.</p>
+{:else if source === 'demo'}<p class="small muted">Showing the demo catalogue — live TMDB data appears here once a TMDB API key is configured. Playback, resume and your lists already work.</p>{/if}
 
 {#if cw.length}
 	<div class="row-head"><h2>Continue Watching</h2><a href="/my">My List →</a></div>

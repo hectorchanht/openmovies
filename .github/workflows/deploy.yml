@@ -42,6 +42,10 @@ jobs:
       - name: Tests (gate)
         run: npm test
       - run: npm run build
+      - name: Dawn Offline (sw.js lists every file the site opens with when there is no network)
+        run: |
+          curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/dawn-publish.mjs" https://raw.githubusercontent.com/hectorchanht/dawn-studio/main/lib/dawn-publish/v1/dawn-publish.mjs
+          node "$RUNNER_TEMP/dawn-publish.mjs" offline "$OUT" --also=/browse,/gateway,/my,/privacy,/signin,/tv
       - name: Live-check seam test
         run: node --test .github/deploy/live-check.test.mjs .github/deploy/deploy-worker.test.mjs
       - name: API Worker access (read-only)

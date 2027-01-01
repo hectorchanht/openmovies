@@ -6,6 +6,7 @@
 	import Nav from '$lib/components/Nav.svelte';
 	import { store } from '$lib/store.svelte';
 	import { onMount } from 'svelte';
+	import { online } from 'svelte/reactivity/window';
 	import { applyTheme, readTheme } from '@dawn-studio/theme';
 	import { THEME } from '$lib/theme';
 	import { goto } from '$app/navigation';
@@ -44,6 +45,9 @@
 <Theme mode={theme === 'light' ? 'light' : 'dark'}>
 	<Nav {theme} onTheme={setTheme} />
 	<main class="wrap">
+		{#if online.current === false}
+			<p class="offline" role="status">You are offline. Films are streamed, so nothing plays until you reconnect. Film lists show a small built-in set.<br />目前離線。影片須連線串流，重新連線後方可播放；片目只顯示內置小清單。</p>
+		{/if}
 		{@render children()}
 		<footer class="foot">
 			<p class="small muted">
@@ -55,6 +59,7 @@
 </Theme>
 
 <style>
+	.offline { margin: 18px 0 0; padding: 12px 16px; border: 1px solid var(--accent); border-radius: 12px; line-height: 1.5; }
 	.foot { margin-top: 48px; border-top: 1px solid var(--line); padding-top: 16px; }
 	.foot a { text-decoration: underline; }
 </style>
