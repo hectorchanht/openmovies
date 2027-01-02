@@ -1,4 +1,6 @@
 <script lang="ts">
+	import '@dawn-studio/scroll-reveal-nav/nav.css';
+	import { scrollRevealNav } from '@dawn-studio/scroll-reveal-nav';
 	import { page } from '$app/state';
 	import { Button } from '@dawn-studio/astryx-svelte';
 	import ThemeToggle from './ThemeToggle.svelte';
@@ -16,7 +18,8 @@
 		href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href);
 </script>
 
-<header class="topbar">
+<!-- Leaves with the scroll, back on any scroll up (conv-763). Pinned by src/lib/nav-seams.test.ts. -->
+<header class="topbar scroll-reveal-nav" {@attach (bar) => scrollRevealNav(bar).destroy}>
 	<a class="brand" href="/">Open<span>Movies</span></a>
 	<nav class="toplinks">
 		{#each tabs as t}<a class:on={active(t.href)} href={t.href}>{t.label}</a>{/each}
@@ -35,8 +38,7 @@
 
 <style>
 	.topbar {
-		position: sticky; top: 0; z-index: 40; display: flex; align-items: center; gap: 10px;
-		padding: 12px 16px; background: var(--bar); backdrop-filter: blur(8px);
+		height: auto; gap: 10px; padding: 12px 16px; background: var(--bar); backdrop-filter: blur(8px);
 		border-bottom: 1px solid var(--line);
 	}
 	.brand { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
@@ -45,7 +47,7 @@
 	.toplinks { display: none; gap: 16px; margin-left: 8px; }
 	.toplinks a { color: var(--muted); font-weight: 600; font-size: 14px; }
 	.toplinks a.on { color: var(--text); }
-	.who { color: var(--muted); font-size: 13px; max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.who { flex: 0 1 auto; color: var(--muted); font-size: 13px; max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.signin { display: inline-flex; }
 	@media (min-width: 760px) {
 		.toplinks { display: flex; }

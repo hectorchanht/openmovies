@@ -30,6 +30,7 @@
   "dependencies": {
     "@dawn-studio/astryx-svelte": "^0.2.0",
     "@dawn-studio/auth": "github:hectorchanht/dawn-auth#95a949c",
+    "@dawn-studio/scroll-reveal-nav": "^0.1.1",
     "@dawn-studio/theme": "^0.2.0",
     "@lucide/svelte": "^1.98.0"
   }
